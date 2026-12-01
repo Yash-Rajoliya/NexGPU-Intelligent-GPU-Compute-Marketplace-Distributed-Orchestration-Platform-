@@ -1,0 +1,165 @@
+kafka:
+  topics:
+
+    workload:
+      submitted:
+        name: workload.submitted.v1
+        partitions: 24
+        replication-factor: 3
+        retention-ms: 1209600000
+      started:
+        name: workload.started.v1
+        partitions: 24
+        replication-factor: 3
+      completed:
+        name: workload.completed.v1
+        partitions: 24
+        replication-factor: 3
+        retention-ms: 1209600000
+      failed:
+        name: workload.failed.v1
+        partitions: 24
+        replication-factor: 3
+        retention-ms: 2592000000
+      cancelled:
+        name: workload.cancelled.v1
+        partitions: 12
+        replication-factor: 3
+      preempted:
+        name: workload.preempted.v1
+        partitions: 12
+        replication-factor: 3
+      resumed:
+        name: workload.resumed.v1
+        partitions: 12
+        replication-factor: 3
+      checkpointed:
+        name: workload.checkpointed.v1
+        partitions: 12
+        replication-factor: 3
+      migrated:
+        name: workload.migrated.v1
+        partitions: 12
+        replication-factor: 3
+
+    marketplace:
+      bid-submitted:
+        name: marketplace.bid-submitted.v1
+        partitions: 24
+        replication-factor: 3
+      bid-updated:
+        name: marketplace.bid-updated.v1
+        partitions: 12
+        replication-factor: 3
+      bid-cancelled:
+        name: marketplace.bid-cancelled.v1
+        partitions: 12
+        replication-factor: 3
+      auction-started:
+        name: marketplace.auction-started.v1
+        partitions: 12
+        replication-factor: 3
+      auction-completed:
+        name: marketplace.auction-completed.v1
+        partitions: 12
+        replication-factor: 3
+      price-updated:
+        name: marketplace.price-updated.v1
+        partitions: 24
+        replication-factor: 3
+        retention-ms: 259200000
+        cleanup-policy: compact,delete
+      match-created:
+        name: marketplace.match-created.v1
+        partitions: 24
+        replication-factor: 3
+      settlement-created:
+        name: marketplace.settlement-created.v1
+        partitions: 12
+        replication-factor: 3
+        retention-ms: 7776000000
+
+    capacity:
+      provider-registered:
+        name: capacity.provider-registered.v1
+        partitions: 12
+        replication-factor: 3
+      provider-updated:
+        name: capacity.provider-updated.v1
+        partitions: 12
+        replication-factor: 3
+      provider-offline:
+        name: capacity.provider-offline.v1
+        partitions: 12
+        replication-factor: 3
+      cluster-registered:
+        name: capacity.cluster-registered.v1
+        partitions: 12
+        replication-factor: 3
+      cluster-updated:
+        name: capacity.cluster-updated.v1
+        partitions: 24
+        replication-factor: 3
+      gpu-registered:
+        name: capacity.gpu-registered.v1
+        partitions: 24
+        replication-factor: 3
+      gpu-updated:
+        name: capacity.gpu-updated.v1
+        partitions: 24
+        replication-factor: 3
+      gpu-failed:
+        name: capacity.gpu-failed.v1
+        partitions: 12
+        replication-factor: 3
+      capacity-updated:
+        name: capacity.capacity-updated.v1
+        partitions: 48
+        replication-factor: 3
+        retention-ms: 259200000
+        cleanup-policy: compact,delete
+
+    scheduler:
+      placement-requested:
+        name: scheduler.placement-requested.v1
+        partitions: 48
+        replication-factor: 3
+      placement-created:
+        name: scheduler.placement-created.v1
+        partitions: 48
+        replication-factor: 3
+      placement-failed:
+        name: scheduler.placement-failed.v1
+        partitions: 24
+        replication-factor: 3
+
+    checkpoint:
+      checkpoint-created:
+        name: checkpoint.checkpoint-created.v1
+        partitions: 12
+        replication-factor: 3
+      migration-started:
+        name: checkpoint.migration-started.v1
+        partitions: 12
+        replication-factor: 3
+      recovery-started:
+        name: checkpoint.recovery-started.v1
+        partitions: 12
+        replication-factor: 3
+
+    billing:
+      usage-recorded:
+        name: billing.usage-recorded.v1
+        partitions: 48
+        replication-factor: 3
+        retention-ms: 5184000000
+      settlement-created:
+        name: billing.settlement-created.v1
+        partitions: 12
+        replication-factor: 3
+        retention-ms: 7776000000
+
+  defaults:
+    retention-ms: 604800000
+    cleanup-policy: delete
+    min-insync-replicas: 2

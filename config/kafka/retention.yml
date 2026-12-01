@@ -1,0 +1,51 @@
+kafka:
+  retention:
+    defaults:
+      retention-ms: 604800000          # 7 days
+      retention-bytes: -1              # Unbounded by byte size unless overridden
+      cleanup-policy: delete
+      segment-ms: 86400000             # 24 hours
+      segment-bytes: 1073741824        # 1 GiB
+      min-cleanable-dirty-ratio: 0.5
+      delete-retention-ms: 86400000    # 24 hours for tombstones on compacted topics
+
+    environments:
+      dev:
+        retention-ms: 86400000         # 1 day
+        retention-bytes: 5368709120    # 5 GiB per partition
+      test:
+        retention-ms: 3600000          # 1 hour
+        retention-bytes: 1073741824    # 1 GiB per partition
+      staging:
+        retention-ms: 259200000        # 3 days
+        retention-bytes: 53687091200   # 50 GiB per partition
+      prod:
+        retention-ms: 604800000        # 7 days
+        retention-bytes: -1
+
+    topics:
+      workload.submitted.v1:
+        retention-ms: 1209600000       # 14 days
+        cleanup-policy: delete
+      workload.completed.v1:
+        retention-ms: 1209600000       # 14 days
+        cleanup-policy: delete
+      workload.failed.v1:
+        retention-ms: 2592000000       # 30 days
+        cleanup-policy: delete
+      marketplace.price-updated.v1:
+        retention-ms: 259200000        # 3 days
+        cleanup-policy: compact,delete
+      capacity.capacity-updated.v1:
+        retention-ms: 259200000        # 3 days
+        cleanup-policy: compact,delete
+      billing.usage-recorded.v1:
+        retention-ms: 5184000000       # 60 days
+        cleanup-policy: delete
+      billing.settlement-created.v1:
+        retention-ms: 7776000000       # 90 days
+        cleanup-policy: delete
+
+    dead-letter:
+      retention-ms: 259200000          # 3 days (matches consumer-groups.yml)
+      cleanup-policy: delete

@@ -1,0 +1,79 @@
+kafka:
+  consumer-groups:
+
+    workload-service:
+      topics:
+        - workload.submitted.v1
+        - workload.started.v1
+        - workload.completed.v1
+        - workload.failed.v1
+        - workload.cancelled.v1
+        - workload.preempted.v1
+        - workload.resumed.v1
+        - workload.checkpointed.v1
+        - workload.migrated.v1
+      concurrency: 12
+      max-retries: 5
+
+    marketplace-service:
+      topics:
+        - marketplace.bid-submitted.v1
+        - marketplace.bid-updated.v1
+        - marketplace.bid-cancelled.v1
+        - marketplace.auction-started.v1
+        - marketplace.auction-completed.v1
+        - marketplace.price-updated.v1
+        - marketplace.match-created.v1
+        - marketplace.settlement-created.v1
+      concurrency: 12
+      max-retries: 5
+
+    capacity-service:
+      topics:
+        - capacity.provider-registered.v1
+        - capacity.provider-updated.v1
+        - capacity.provider-offline.v1
+        - capacity.cluster-registered.v1
+        - capacity.cluster-updated.v1
+        - capacity.gpu-registered.v1
+        - capacity.gpu-updated.v1
+        - capacity.gpu-failed.v1
+        - capacity.capacity-updated.v1
+      concurrency: 24
+      max-retries: 8
+
+    scheduler-service:
+      topics:
+        - scheduler.placement-requested.v1
+        - scheduler.placement-created.v1
+        - scheduler.placement-failed.v1
+      concurrency: 24
+      max-retries: 8
+
+    checkpoint-service:
+      topics:
+        - checkpoint.checkpoint-created.v1
+        - checkpoint.migration-started.v1
+        - checkpoint.recovery-started.v1
+      concurrency: 8
+      max-retries: 8
+
+    billing-service:
+      topics:
+        - billing.usage-recorded.v1
+        - billing.settlement-created.v1
+      concurrency: 12
+      max-retries: 8
+
+    prediction-service:
+      topics:
+        - capacity.capacity-updated.v1
+        - marketplace.price-updated.v1
+        - workload.completed.v1
+      concurrency: 8
+      max-retries: 5
+
+  dead-letter:
+    enabled: true
+    suffix: .DLQ
+    retention-ms: 259200000

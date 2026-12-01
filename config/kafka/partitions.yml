@@ -1,0 +1,89 @@
+kafka:
+  partition-strategies:
+    workload:
+      partition-key: workloadId
+      default-partitions: 12
+      overrides:
+        dev: 3
+        test: 1
+        staging: 12
+      topics:
+        workload.submitted.v1: 24
+        workload.started.v1: 24
+        workload.completed.v1: 24
+        workload.failed.v1: 24
+        workload.cancelled.v1: 12
+        workload.preempted.v1: 12
+        workload.resumed.v1: 12
+        workload.checkpointed.v1: 12
+        workload.migrated.v1: 12
+
+    marketplace:
+      partition-key: auctionId
+      default-partitions: 12
+      overrides:
+        dev: 3
+        test: 1
+        staging: 12
+      topics:
+        marketplace.bid-submitted.v1: 24
+        marketplace.bid-updated.v1: 12
+        marketplace.bid-cancelled.v1: 12
+        marketplace.auction-started.v1: 12
+        marketplace.auction-completed.v1: 12
+        marketplace.price-updated.v1: 24
+        marketplace.match-created.v1: 24
+        marketplace.settlement-created.v1: 12
+
+    capacity:
+      partition-key: providerId
+      default-partitions: 12
+      overrides:
+        dev: 3
+        test: 1
+        staging: 12
+      topics:
+        capacity.provider-registered.v1: 12
+        capacity.provider-updated.v1: 12
+        capacity.provider-offline.v1: 12
+        capacity.cluster-registered.v1: 12
+        capacity.cluster-updated.v1: 24
+        capacity.gpu-registered.v1: 24
+        capacity.gpu-updated.v1: 24
+        capacity.gpu-failed.v1: 12
+        capacity.capacity-updated.v1: 48
+
+    scheduler:
+      partition-key: placementId
+      default-partitions: 24
+      overrides:
+        dev: 3
+        test: 1
+        staging: 16
+      topics:
+        scheduler.placement-requested.v1: 48
+        scheduler.placement-created.v1: 48
+        scheduler.placement-failed.v1: 24
+
+    checkpoint:
+      partition-key: workloadId
+      default-partitions: 12
+      overrides:
+        dev: 3
+        test: 1
+        staging: 8
+      topics:
+        checkpoint.checkpoint-created.v1: 12
+        checkpoint.migration-started.v1: 12
+        checkpoint.recovery-started.v1: 12
+
+    billing:
+      partition-key: tenantId
+      default-partitions: 12
+      overrides:
+        dev: 3
+        test: 1
+        staging: 12
+      topics:
+        billing.usage-recorded.v1: 48
+        billing.settlement-created.v1: 12

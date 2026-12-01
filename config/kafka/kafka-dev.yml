@@ -1,0 +1,33 @@
+kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+  topic-defaults:
+    partitions: ${KAFKA_DEV_PARTITIONS:3}
+    replication-factor: ${KAFKA_DEV_REPLICATION_FACTOR:1}
+    min-insync-replicas: 1
+    retention-ms: ${KAFKA_DEV_RETENTION_MS:86400000}
+    cleanup-policy: delete
+
+  producer:
+    acks: all
+    enable-idempotence: true
+    retries: 10
+    max-in-flight-requests-per-connection: 5
+    compression-type: lz4
+    batch-size: 32768
+    linger-ms: 5
+    delivery-timeout-ms: 120000
+
+  consumer:
+    enable-auto-commit: false
+    auto-offset-reset: earliest
+    max-poll-records: 500
+    max-poll-interval-ms: 300000
+    session-timeout-ms: 45000
+    heartbeat-interval-ms: 15000
+
+  security:
+    protocol: PLAINTEXT
+
+  schema-registry:
+    enabled: false
