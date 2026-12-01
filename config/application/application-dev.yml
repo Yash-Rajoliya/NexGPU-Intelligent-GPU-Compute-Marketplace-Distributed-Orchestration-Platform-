@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: dynamic-gpu-marketplace
+
+  profiles:
+    active: dev
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gpu_marketplace}
+    username: ${DB_USERNAME:gpu_marketplace}
+    password: ${DB_PASSWORD:gpu_marketplace}
+    hikari:
+      pool-name: gpu-marketplace-dev
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+gpu-marketplace:
+  environment: development
+  region: ${REGION:local}
+  cluster-id: ${CLUSTER_ID:dev-cluster}
+
+  features:
+    auctions: true
+    dynamic-pricing: true
+    checkpoint-migration: true
+    predictive-scheduling: true
+
+  development:
+    seed-data: ${SEED_DATA:true}
+    relaxed-provider-validation: true
+    mock-external-providers: true

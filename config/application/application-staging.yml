@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: dynamic-gpu-marketplace
+
+  profiles:
+    active: staging
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      pool-name: gpu-marketplace-staging
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:8}
+      connection-timeout: 30000
+      validation-timeout: 5000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      leak-detection-threshold: ${DB_LEAK_DETECTION_MS:30000}
+
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration
+    validate-on-migrate: true
+    clean-disabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+gpu-marketplace:
+  environment: staging
+  region: ${REGION:staging-default}
+  cluster-id: ${CLUSTER_ID:staging-cluster}
+
+  features:
+    auctions: ${FEATURE_AUCTIONS:true}
+    dynamic-pricing: ${FEATURE_DYNAMIC_PRICING:true}
+    checkpoint-migration: ${FEATURE_CHECKPOINT_MIGRATION:true}
+    predictive-scheduling: ${FEATURE_PREDICTIVE_SCHEDULING:true}
+
+  development:
+    seed-data: ${SEED_DATA:false}
+    relaxed-provider-validation: false
+    mock-external-providers: false

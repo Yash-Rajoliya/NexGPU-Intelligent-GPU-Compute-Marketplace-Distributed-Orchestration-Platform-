@@ -1,0 +1,42 @@
+logging:
+  level:
+    root: INFO
+    com.gpumarketplace: INFO
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: WARN
+
+  pattern:
+    console: >-
+      %d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}
+      %-5level
+      [%thread]
+      [%X{traceId:-}]
+      [%X{spanId:-}]
+      [%X{requestId:-}]
+      [%X{tenantId:-}]
+      %logger{36}
+      -
+      %msg%n
+
+  structured:
+    enabled: true
+
+  masking:
+    enabled: true
+    fields:
+      - password
+      - token
+      - accessToken
+      - refreshToken
+      - apiKey
+      - authorization
+      - secret
+      - privateKey
+      - credentials
+
+  audit:
+    enabled: true
+    include-principal: true
+    include-tenant: true
+    include-request-id: true

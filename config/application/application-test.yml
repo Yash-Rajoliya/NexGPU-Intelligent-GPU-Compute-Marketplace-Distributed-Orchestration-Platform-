@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: dynamic-gpu-marketplace-test
+
+  profiles:
+    active: test
+
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/gpu_marketplace_test}
+    username: ${TEST_DB_USERNAME:gpu_marketplace_test}
+    password: ${TEST_DB_PASSWORD:gpu_marketplace_test}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    clean-disabled: false
+
+server:
+  port: 0
+  shutdown: immediate
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+gpu-marketplace:
+  environment: test
+  region: test
+  cluster-id: test-cluster
+
+  features:
+    auctions: true
+    dynamic-pricing: true
+    checkpoint-migration: true
+    predictive-scheduling: true
+
+  development:
+    seed-data: false
+    relaxed-provider-validation: true
+    mock-external-providers: true
+
+  testing:
+    deterministic-clock: true
+    deterministic-ids: true
+    disable-external-integrations: true

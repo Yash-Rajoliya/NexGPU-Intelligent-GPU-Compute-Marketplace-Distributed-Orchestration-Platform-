@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: dynamic-gpu-marketplace
+
+  main:
+    banner-mode: "off"
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+    min-response-size: 1024
+
+gpu-marketplace:
+  api:
+    version: v1
+    request-id-header: X-Request-ID
+    correlation-id-header: X-Correlation-ID
+    tenant-id-header: X-Tenant-ID
+
+  time:
+    timezone: UTC
+
+  limits:
+    max-workload-name-length: 128
+    max-labels-per-resource: 64
+    max-environment-variables: 128
+    max-workload-gpu-count: 1024
+    max-workload-runtime-hours: 720
+
+  events:
+    schema-version: "1"
+    delivery-guarantee: at-least-once
+
+  persistence:
+    optimistic-locking: true
+
+  idempotency:
+    enabled: true
+    header-name: Idempotency-Key
+    default-ttl: 24h

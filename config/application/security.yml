@@ -1,0 +1,46 @@
+security:
+  authentication:
+    enabled: true
+    type: jwt
+    issuer: ${JWT_ISSUER}
+    audience: ${JWT_AUDIENCE:gpu-marketplace}
+    jwk-uri: ${JWT_JWK_URI}
+    clock-skew: 30s
+
+  authorization:
+    enabled: true
+    default-deny: true
+
+  tenant-isolation:
+    enabled: true
+    enforce-at-api: true
+    enforce-at-service: true
+    enforce-at-persistence: true
+
+  service-identity:
+    enabled: true
+    mtls-required: ${MTLS_REQUIRED:true}
+
+  api-keys:
+    enabled: true
+    hash-algorithm: SHA-256
+    prefix-length: 12
+
+  sessions:
+    stateless: true
+
+  csrf:
+    enabled: false
+
+  headers:
+    hsts:
+      enabled: true
+      max-age: 31536000
+      include-subdomains: true
+    content-security-policy: true
+    frame-options: DENY
+    content-type-options: nosniff
+
+  secrets:
+    source: environment
+    fail-fast: true
