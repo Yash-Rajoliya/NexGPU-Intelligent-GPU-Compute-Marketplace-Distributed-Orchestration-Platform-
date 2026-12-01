@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "SchedulerNodeProto";
+
+import "google/protobuf/timestamp.proto";
+
+// Represents a schedulable compute node registered with a provider cluster.
+message NodeSpec {
+  string node_id = 1;
+  string provider_id = 2;
+  string cluster_id = 3;
+
+  string hostname = 4;
+  string region = 5;
+  string availability_zone = 6;
+
+  NodeStatus status = 7;
+  bool schedulable = 8;
+
+  NodeCapacity total_capacity = 9;
+  NodeCapacity allocatable_capacity = 10;
+
+  repeated GpuDeviceSpec gpus = 11;
+  GpuTopology topology = 12;
+
+  map<string, string> labels = 13;
+  repeated NodeTaint taints = 14;
+
+  double hourly_base_price = 15;
+  double reliability_score = 16;
+
+  google.protobuf.Timestamp last_heartbeat_at = 17;
+}
+
+enum NodeStatus {
+  NODE_STATUS_UNSPECIFIED = 0;
+  NODE_READY = 1;
+  NODE_DEGRADED = 2;
+  NODE_DRAINING = 3;
+  NODE_QUARANTINED = 4;
+  NODE_OFFLINE = 5;
+}
+
+message NodeCapacity {
+  uint64 cpu_milli = 1;
+  uint64 memory_mib = 2;
+  uint64 ephemeral_storage_mib = 3;
+  uint32 gpu_count = 4;
+  map<string, uint64> extended_resources = 5;
+}
+
+message GpuDeviceSpec {
+  string gpu_id = 1;
+  string model = 2;
+  string vendor = 3;
+  string architecture = 4;
+
+  uint32 device_index = 5;
+  uint64 total_memory_mib = 6;
+  uint64 available_memory_mib = 7;
+  uint64 total_compute_milli = 8;
+  uint64 available_compute_milli = 9;
+
+  GpuHealthStatus health = 10;
+  bool mig_enabled = 11;
+  bool allocated_exclusive = 12;
+
+  uint32 temperature_celsius = 13;
+  uint32 power_usage_watts = 14;
+}
+
+enum GpuHealthStatus {
+  GPU_HEALTH_STATUS_UNSPECIFIED = 0;
+  GPU_HEALTHY = 1;
+  GPU_WARNING = 2;
+  GPU_UNHEALTHY = 3;
+  GPU_OFFLINE = 4;
+}
+
+message GpuTopology {
+  string interconnect_type = 1; // e.g., nvlink-4, nvlink-3, pcie-gen5, pcie-gen4
+  bool nvswitch_present = 2;
+  repeated GpuLink links = 3;
+}
+
+message GpuLink {
+  uint32 source_gpu_index = 1;
+  uint32 target_gpu_index = 2;
+  string link_type = 3;
+  uint32 bandwidth_gbps = 4;
+}
+
+message NodeTaint {
+  string key = 1;
+  string value = 2;
+  TaintEffect effect = 3;
+}
+
+enum TaintEffect {
+  TAINT_EFFECT_UNSPECIFIED = 0;
+  NO_SCHEDULE = 1;
+  PREFER_NO_SCHEDULE = 2;
+  NO_EXECUTE = 3;
+}

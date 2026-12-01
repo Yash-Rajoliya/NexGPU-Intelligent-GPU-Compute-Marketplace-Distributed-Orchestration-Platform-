@@ -1,0 +1,164 @@
+syntax = "proto3";
+
+package dynamic.gpu.capacity.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.capacity.v1";
+option java_outer_classname = "CapacityProto";
+
+import "google/protobuf/timestamp.proto";
+
+import "proto/capacity/cluster.proto";
+import "proto/capacity/gpu.proto";
+
+service CapacityService {
+  rpc RegisterCluster(RegisterClusterRequest)
+      returns (RegisterClusterResponse);
+
+  rpc GetCluster(GetClusterRequest)
+      returns (GetClusterResponse);
+
+  rpc ListClusters(ListClustersRequest)
+      returns (ListClustersResponse);
+
+  rpc UpdateClusterHealth(UpdateClusterHealthRequest)
+      returns (UpdateClusterHealthResponse);
+
+  rpc GetCapacitySnapshot(GetCapacitySnapshotRequest)
+      returns (GetCapacitySnapshotResponse);
+
+  rpc ReserveCapacity(ReserveCapacityRequest)
+      returns (ReserveCapacityResponse);
+
+  rpc ReleaseCapacity(ReleaseCapacityRequest)
+      returns (ReleaseCapacityResponse);
+}
+
+message RegisterClusterRequest {
+  Cluster cluster = 1;
+  string idempotency_key = 2;
+}
+
+message RegisterClusterResponse {
+  Cluster cluster = 1;
+}
+
+message GetClusterRequest {
+  string cluster_id = 1;
+  string provider_id = 2;
+}
+
+message GetClusterResponse {
+  Cluster cluster = 1;
+}
+
+message ListClustersRequest {
+  string provider_id = 1;
+  ClusterStatus status = 2;
+  string region = 3;
+
+  uint32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+  string next_page_token = 2;
+}
+
+message UpdateClusterHealthRequest {
+  string cluster_id = 1;
+  string provider_id = 2;
+
+  HealthStatus health = 3;
+  string health_message = 4;
+
+  google.protobuf.Timestamp observed_at = 5;
+}
+
+message UpdateClusterHealthResponse {
+  ClusterHealth health = 1;
+}
+
+message GetCapacitySnapshotRequest {
+  string cluster_id = 1;
+  string provider_id = 2;
+}
+
+message GetCapacitySnapshotResponse {
+  CapacitySnapshot snapshot = 1;
+}
+
+message CapacitySnapshot {
+  string cluster_id = 1;
+  string provider_id = 2;
+
+  uint32 total_gpus = 3;
+  uint32 available_gpus = 4;
+  uint32 reserved_gpus = 5;
+  uint32 allocated_gpus = 6;
+
+  uint64 total_gpu_memory_mib = 7;
+  uint64 available_gpu_memory_mib = 8;
+
+  uint64 total_cpu_milli = 9;
+  uint64 available_cpu_milli = 10;
+
+  uint64 total_memory_mib = 11;
+  uint64 available_memory_mib = 12;
+
+  repeated GpuCapacity gpu_capacity = 13;
+
+  google.protobuf.Timestamp observed_at = 14;
+}
+
+message ReserveCapacityRequest {
+  string reservation_id = 1;
+  string tenant_id = 2;
+  string workload_id = 3;
+
+  string provider_id = 4;
+  string cluster_id = 5;
+
+  uint32 gpu_count = 6;
+  string gpu_model = 7;
+
+  uint64 gpu_memory_mib = 8;
+  uint64 cpu_milli = 9;
+  uint64 memory_mib = 10;
+
+  uint32 ttl_seconds = 11;
+
+  string idempotency_key = 12;
+}
+
+message ReserveCapacityResponse {
+  string reservation_id = 1;
+  ReservationStatus status = 2;
+
+  repeated string gpu_ids = 3;
+
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message ReleaseCapacityRequest {
+  string reservation_id = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  string idempotency_key = 4;
+}
+
+message ReleaseCapacityResponse {
+  string reservation_id = 1;
+  bool released = 2;
+  google.protobuf.Timestamp released_at = 3;
+}
+
+enum ReservationStatus {
+  RESERVATION_STATUS_UNSPECIFIED = 0;
+  RESERVATION_PENDING = 1;
+  RESERVATION_ACTIVE = 2;
+  RESERVATION_EXPIRED = 3;
+  RESERVATION_RELEASED = 4;
+  RESERVATION_FAILED = 5;
+}
