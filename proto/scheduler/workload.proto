@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "SchedulerWorkloadProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+message WorkloadSpec {
+  string workload_id = 1;
+  string tenant_id = 2;
+
+  string name = 3;
+  string image = 4;
+  string command = 5;
+  repeated string args = 6;
+
+  uint32 gpu_count = 7;
+  string gpu_model = 8;
+
+  uint64 gpu_memory_mib = 9;
+  uint64 gpu_compute_milli = 10;
+
+  uint64 cpu_milli = 11;
+  uint64 memory_mib = 12;
+  uint64 ephemeral_storage_mib = 13;
+
+  map<string, string> environment = 14;
+  map<string, string> labels = 15;
+
+  WorkloadPriority priority = 16;
+
+  google.protobuf.Duration expected_runtime = 17;
+  google.protobuf.Timestamp deadline = 18;
+
+  RestartPolicy restart_policy = 19;
+  CheckpointPolicy checkpoint_policy = 20;
+}
+
+enum WorkloadPriority {
+  WORKLOAD_PRIORITY_UNSPECIFIED = 0;
+  LOW = 1;
+  NORMAL = 2;
+  HIGH = 3;
+  CRITICAL = 4;
+}
+
+enum RestartPolicy {
+  RESTART_POLICY_UNSPECIFIED = 0;
+  NEVER = 1;
+  ON_FAILURE = 2;
+  ALWAYS = 3;
+}
+
+enum CheckpointPolicy {
+  CHECKPOINT_POLICY_UNSPECIFIED = 0;
+  DISABLED = 1;
+  PERIODIC = 2;
+  ON_PREEMPTION = 3;
+  PERIODIC_AND_ON_PREEMPTION = 4;
+}
+
+message WorkloadState {
+  string workload_id = 1;
+  WorkloadStatus status = 2;
+
+  string placement_id = 3;
+
+  string failure_code = 4;
+  string failure_message = 5;
+
+  uint64 restart_count = 6;
+
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+enum WorkloadStatus {
+  WORKLOAD_STATUS_UNSPECIFIED = 0;
+  CREATED = 1;
+  QUEUED = 2;
+  SCHEDULING = 3;
+  RESERVED = 4;
+  STARTING = 5;
+  RUNNING = 6;
+  CHECKPOINTING = 7;
+  PREEMPTED = 8;
+  COMPLETED = 9;
+  FAILED = 10;
+  CANCELLED = 11;
+}

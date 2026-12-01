@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "SchedulingPolicyProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// Defines a reusable or workload-bound scheduling policy configuration.
+message SchedulingPolicySpec {
+  string policy_id = 1;
+  string name = 2;
+  string description = 3;
+
+  SchedulingStrategy strategy = 4;
+  TopologyPreference topology_preference = 5;
+
+  PreemptionPolicySpec preemption = 6;
+  ScoringWeightsSpec scoring_weights = 7;
+
+  google.protobuf.Duration max_queue_time = 8;
+  google.protobuf.Duration max_runtime = 9;
+  google.protobuf.Duration placement_lease_ttl = 10;
+
+  double max_hourly_cost = 11;
+  double max_total_cost = 12;
+
+  bool allow_spot_capacity = 13;
+  bool allow_cross_zone_placement = 14;
+  bool require_gang_scheduling = 15;
+
+  uint32 priority = 16;
+
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+enum SchedulingStrategy {
+  SCHEDULING_STRATEGY_UNSPECIFIED = 0;
+  BINPACK_TOPOLOGY_AWARE = 1;
+  SPREAD_HIGH_AVAILABILITY = 2;
+  COST_OPTIMIZED = 3;
+  LATENCY_OPTIMIZED = 4;
+}
+
+enum TopologyPreference {
+  TOPOLOGY_PREFERENCE_UNSPECIFIED = 0;
+  SAME_NODE_NVLINK = 1;
+  SAME_NODE_PCIE = 2;
+  SAME_RACK_OR_ZONE = 3;
+  SPREAD_ACROSS_ZONES = 4;
+}
+
+message PreemptionPolicySpec {
+  bool enabled = 1;
+  PreemptionExecutionMode execution_mode = 2;
+
+  repeated VictimSelectionCriterion victim_selection_order = 3;
+
+  google.protobuf.Duration grace_period = 4;
+  google.protobuf.Duration checkpoint_timeout = 5;
+
+  bool force_kill_after_grace_period = 6;
+  bool require_checkpoint_before_preemption = 7;
+  bool allow_preempting_spot = 8;
+  bool allow_preempting_lower_priority = 9;
+
+  uint32 min_preemptable_priority = 10;
+}
+
+enum PreemptionExecutionMode {
+  PREEMPTION_EXECUTION_MODE_UNSPECIFIED = 0;
+  PREEMPTION_GRACEFUL = 1;
+  PREEMPTION_CHECKPOINT_AND_STOP = 2;
+  PREEMPTION_CHECKPOINT_AND_MIGRATE = 3;
+  PREEMPTION_IMMEDIATE = 4;
+}
+
+enum VictimSelectionCriterion {
+  VICTIM_SELECTION_CRITERION_UNSPECIFIED = 0;
+  LOWEST_PRIORITY_CLASS = 1;
+  SPOT_BEFORE_ON_DEMAND = 2;
+  CHECKPOINT_CAPABLE_BEFORE_NON_CHECKPOINT = 3;
+  NEWEST_STARTED_WORKLOAD = 4;
+  LOWEST_BUDGET_UTILIZATION = 5;
+}
+
+message ScoringWeightsSpec {
+  double gpu_fit_and_vram = 1;
+  double interconnect_and_topology = 2;
+  double price_and_bid_alignment = 3;
+  double provider_reliability_sla = 4;
+  double network_locality = 5;
+  double thermal_and_power_headroom = 6;
+}

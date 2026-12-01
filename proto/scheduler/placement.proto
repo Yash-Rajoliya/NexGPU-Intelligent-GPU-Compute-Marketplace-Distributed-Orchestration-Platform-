@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "PlacementProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+message PlacementDecision {
+  string placement_id = 1;
+  string workload_id = 2;
+
+  string provider_id = 3;
+  string cluster_id = 4;
+  string node_id = 5;
+
+  repeated GpuAllocation gpu_allocations = 6;
+
+  ResourceAllocation resources = 7;
+  PlacementScore score = 8;
+
+  PlacementStatus status = 9;
+
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+}
+
+enum PlacementStatus {
+  PLACEMENT_STATUS_UNSPECIFIED = 0;
+  PLACEMENT_PENDING = 1;
+  PLACEMENT_RESERVED = 2;
+  PLACEMENT_COMMITTED = 3;
+  PLACEMENT_RUNNING = 4;
+  PLACEMENT_RELEASED = 5;
+  PLACEMENT_FAILED = 6;
+  PLACEMENT_EXPIRED = 7;
+}
+
+message GpuAllocation {
+  string gpu_id = 1;
+  string gpu_model = 2;
+
+  uint32 gpu_index = 3;
+  uint32 count = 4;
+
+  uint64 memory_mib = 5;
+  uint64 compute_milli = 6;
+
+  bool exclusive = 7;
+}
+
+message ResourceAllocation {
+  uint64 cpu_milli = 1;
+  uint64 memory_mib = 2;
+  uint64 ephemeral_storage_mib = 3;
+
+  map<string, uint64> extended_resources = 4;
+}
+
+message PlacementScore {
+  double total_score = 1;
+  double price_score = 2;
+  double capacity_score = 3;
+  double locality_score = 4;
+  double reliability_score = 5;
+  double performance_score = 6;
+  double policy_score = 7;
+}
+
+message SchedulingConstraints {
+  repeated string required_gpu_models = 1;
+  repeated string preferred_gpu_models = 2;
+
+  repeated string required_provider_ids = 3;
+  repeated string excluded_provider_ids = 4;
+
+  repeated string required_cluster_ids = 5;
+  repeated string excluded_cluster_ids = 6;
+
+  map<string, string> node_selector = 7;
+  map<string, string> required_labels = 8;
+
+  uint64 min_gpu_memory_mib = 9;
+  uint64 min_gpu_compute_milli = 10;
+
+  bool require_exclusive_gpu = 11;
+  bool require_nvlink = 12;
+
+  string region = 13;
+  string availability_zone = 14;
+}
+
+message SchedulingPolicy {
+  SchedulingObjective objective = 1;
+
+  double max_hourly_cost = 2;
+  double max_total_cost = 3;
+
+  google.protobuf.Duration max_queue_time = 4;
+  google.protobuf.Duration max_runtime = 5;
+
+  bool allow_preemption = 6;
+  bool allow_spot_capacity = 7;
+
+  uint32 priority = 8;
+}
+
+enum SchedulingObjective {
+  SCHEDULING_OBJECTIVE_UNSPECIFIED = 0;
+  MINIMIZE_COST = 1;
+  MINIMIZE_LATENCY = 2;
+  MAXIMIZE_RELIABILITY = 3;
+  MAXIMIZE_PERFORMANCE = 4;
+  BALANCED = 5;
+}

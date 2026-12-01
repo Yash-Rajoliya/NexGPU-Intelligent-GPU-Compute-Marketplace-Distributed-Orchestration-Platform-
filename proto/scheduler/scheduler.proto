@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "SchedulerProto";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+import "proto/scheduler/placement.proto";
+import "proto/scheduler/capacity.proto";
+import "proto/scheduler/workload.proto";
+import "proto/scheduler/checkpoint.proto";
+
+service SchedulerService {
+  // Creates a scheduling request and attempts placement.
+  rpc Schedule(ScheduleRequest) returns (ScheduleResponse);
+
+  // Returns the current scheduling state for a workload.
+  rpc GetSchedulingDecision(GetSchedulingDecisionRequest)
+      returns (GetSchedulingDecisionResponse);
+
+  // Commits an accepted placement.
+  rpc CommitPlacement(CommitPlacementRequest)
+      returns (CommitPlacementResponse);
+
+  // Releases scheduler-owned resources.
+  rpc ReleasePlacement(ReleasePlacementRequest)
+      returns (ReleasePlacementResponse);
+
+  // Re-evaluates a workload placement.
+  rpc Reschedule(RescheduleRequest) returns (RescheduleResponse);
+
+  // Requests workload preemption.
+  rpc Preempt(PreemptRequest) returns (PreemptResponse);
+
+  // Returns scheduler health/readiness information.
+  rpc GetHealth(google.protobuf.Empty) returns (SchedulerHealthResponse);
+}
+
+enum SchedulingStatus {
+  SCHEDULING_STATUS_UNSPECIFIED = 0;
+  SCHEDULING_PENDING = 1;
+  SCHEDULING_PLACED = 2;
+  SCHEDULING_COMMITTED = 3;
+  SCHEDULING_WAITING_FOR_CAPACITY = 4;
+  SCHEDULING_PREEMPTED = 5;
+  SCHEDULING_FAILED = 6;
+  SCHEDULING_CANCELLED = 7;
+}
+
+enum SchedulingFailureReason {
+  SCHEDULING_FAILURE_REASON_UNSPECIFIED = 0;
+  NO_CAPACITY = 1;
+  CONSTRAINT_MISMATCH = 2;
+  GPU_UNHEALTHY = 3;
+  PROVIDER_UNAVAILABLE = 4;
+  BUDGET_EXCEEDED = 5;
+  DEADLINE_EXCEEDED = 6;
+  POLICY_REJECTED = 7;
+  CHECKPOINT_UNAVAILABLE = 8;
+  INTERNAL_ERROR = 9;
+}
+
+message ScheduleRequest {
+  string request_id = 1;
+  string tenant_id = 2;
+  string workload_id = 3;
+
+  WorkloadSpec workload = 4;
+  SchedulingConstraints constraints = 5;
+  SchedulingPolicy policy = 6;
+
+  // Used to make retries safe.
+  string idempotency_key = 7;
+
+  google.protobuf.Timestamp requested_at = 8;
+  google.protobuf.Timestamp deadline = 9;
+}
+
+message ScheduleResponse {
+  string request_id = 1;
+  string workload_id = 2;
+
+  SchedulingStatus status = 3;
+
+  PlacementDecision placement = 4;
+
+  SchedulingFailureReason failure_reason = 5;
+  string failure_message = 6;
+
+  google.protobuf.Timestamp scheduled_at = 7;
+}
+
+message GetSchedulingDecisionRequest {
+  string workload_id = 1;
+  string tenant_id = 2;
+}
+
+message GetSchedulingDecisionResponse {
+  string workload_id = 1;
+  SchedulingStatus status = 2;
+  PlacementDecision placement = 3;
+  string failure_message = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message CommitPlacementRequest {
+  string workload_id = 1;
+  string tenant_id = 2;
+  string placement_id = 3;
+  string idempotency_key = 4;
+}
+
+message CommitPlacementResponse {
+  string workload_id = 1;
+  string placement_id = 2;
+  SchedulingStatus status = 3;
+  google.protobuf.Timestamp committed_at = 4;
+}
+
+message ReleasePlacementRequest {
+  string workload_id = 1;
+  string tenant_id = 2;
+  string placement_id = 3;
+  string reason = 4;
+  string idempotency_key = 5;
+}
+
+message ReleasePlacementResponse {
+  string workload_id = 1;
+  string placement_id = 2;
+  bool released = 3;
+  google.protobuf.Timestamp released_at = 4;
+}
+
+message RescheduleRequest {
+  string request_id = 1;
+  string tenant_id = 2;
+  string workload_id = 3;
+  RescheduleReason reason = 4;
+  string idempotency_key = 5;
+}
+
+enum RescheduleReason {
+  RESCHEDULE_REASON_UNSPECIFIED = 0;
+  CAPACITY_LOST = 1;
+  NODE_UNHEALTHY = 2;
+  PROVIDER_UNAVAILABLE = 3;
+  PREEMPTION = 4;
+  PERFORMANCE_DEGRADATION = 5;
+  CHECKPOINT_RESTORE = 6;
+  OPERATOR_REQUEST = 7;
+}
+
+message RescheduleResponse {
+  string workload_id = 1;
+  SchedulingStatus status = 2;
+  PlacementDecision placement = 3;
+  string message = 4;
+}
+
+message PreemptRequest {
+  string request_id = 1;
+  string tenant_id = 2;
+  string workload_id = 3;
+  PreemptionMode mode = 4;
+  string reason = 5;
+  bool checkpoint_before_preemption = 6;
+  string idempotency_key = 7;
+}
+
+enum PreemptionMode {
+  PREEMPTION_MODE_UNSPECIFIED = 0;
+  GRACEFUL = 1;
+  CHECKPOINT_AND_STOP = 2;
+  IMMEDIATE = 3;
+}
+
+message PreemptResponse {
+  string workload_id = 1;
+  bool accepted = 2;
+  CheckpointReference checkpoint = 3;
+  string message = 4;
+  google.protobuf.Timestamp preempted_at = 5;
+}
+
+message SchedulerHealthResponse {
+  bool healthy = 1;
+  bool ready = 2;
+  string scheduler_version = 3;
+  uint64 active_scheduling_requests = 4;
+  uint64 queued_workloads = 5;
+  google.protobuf.Timestamp observed_at = 6;
+}
