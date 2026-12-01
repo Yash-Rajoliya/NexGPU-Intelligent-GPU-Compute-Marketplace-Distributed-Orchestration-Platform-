@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/market/auction-cleared.v1.json",
+  "title": "AuctionClearedEvent",
+  "description": "Emitted when a GPU capacity auction closes and clears bids at a uniform or marginal price.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "auction_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "market.auction.cleared"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "auction_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "gpu_model",
+        "cleared_gpu_count",
+        "winning_bid_count",
+        "clearing_price_per_gpu_hour",
+        "currency",
+        "cleared_at",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "region_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpu_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "cleared_gpu_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "winning_bid_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clearing_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "cleared_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "CLEARING",
+            "COMPLETED"
+          ]
+        }
+      }
+    }
+  }
+}

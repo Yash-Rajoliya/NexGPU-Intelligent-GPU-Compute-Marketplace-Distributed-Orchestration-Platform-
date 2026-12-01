@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/marketplace/match-created.json",
+  "title": "MatchCreatedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "marketplace.match.created.v1" },
+    "source": { "type": "string", "const": "marketplace-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_id",
+        "tenant_id",
+        "provider_id",
+        "workload_id",
+        "listing_id",
+        "gpu_count",
+        "matched_at"
+      ],
+      "properties": {
+        "match_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "workload_id": { "type": "string" },
+        "listing_id": { "type": "string" },
+        "gpu_count": { "type": "integer", "minimum": 1 },
+        "price_per_gpu_hour": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string" },
+        "matched_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

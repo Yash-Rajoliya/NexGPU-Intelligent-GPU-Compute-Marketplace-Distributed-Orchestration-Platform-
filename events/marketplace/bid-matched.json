@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/market/bid-matched.v1.json",
+  "title": "BidMatchedEvent",
+  "description": "Emitted when a buyer bid is matched against provider GPU supply during continuous matching or auction clearing.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "tenant_id",
+    "bid_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "market.bid.matched"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bid_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "match_id",
+        "provider_id",
+        "gpu_model",
+        "matched_gpu_count",
+        "total_filled_gpu_count",
+        "remaining_gpu_count",
+        "matched_price_per_gpu_hour",
+        "currency",
+        "bid_status",
+        "matched_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "auction_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "workload_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "provider_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cluster_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "region_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpu_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "matched_gpu_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total_filled_gpu_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "remaining_gpu_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "bid_status": {
+          "type": "string",
+          "enum": [
+            "ACCEPTED",
+            "PARTIALLY_FILLED",
+            "FILLED"
+          ]
+        },
+        "matched_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

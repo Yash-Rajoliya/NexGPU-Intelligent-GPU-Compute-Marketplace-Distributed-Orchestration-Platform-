@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/marketplace/auction-completed.json",
+  "title": "AuctionCompletedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "marketplace.auction.completed.v1" },
+    "source": { "type": "string", "const": "marketplace-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auction_id",
+        "status",
+        "winning_bid_id",
+        "clearing_price_per_gpu_hour",
+        "completed_at"
+      ],
+      "properties": {
+        "auction_id": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["COMPLETED", "CANCELLED"]
+        },
+        "winning_bid_id": { "type": "string" },
+        "winning_tenant_id": { "type": "string" },
+        "clearing_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": { "type": "string" },
+        "allocated_gpu_count": { "type": "integer", "minimum": 0 },
+        "completed_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

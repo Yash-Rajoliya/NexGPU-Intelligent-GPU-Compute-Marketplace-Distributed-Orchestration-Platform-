@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/marketplace/auction-started.json",
+  "title": "AuctionStartedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "marketplace.auction.started.v1" },
+    "source": { "type": "string", "const": "marketplace-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auction_id",
+        "provider_id",
+        "listing_id",
+        "gpu_count",
+        "starts_at",
+        "ends_at"
+      ],
+      "properties": {
+        "auction_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "listing_id": { "type": "string" },
+        "gpu_count": { "type": "integer", "minimum": 1 },
+        "gpu_model": { "type": "string" },
+        "starting_price_per_gpu_hour": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string" },
+        "starts_at": { "type": "string", "format": "date-time" },
+        "ends_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/market/price-updated.v1.json",
+  "title": "PriceUpdatedEvent",
+  "description": "Emitted when dynamic spot or on-demand GPU pricing changes based on utilization, supply, or auction signals.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "market.price.updated"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "gpu_model",
+        "pricing_mode",
+        "previous_price_per_gpu_hour",
+        "current_price_per_gpu_hour",
+        "currency",
+        "utilization_pct",
+        "effective_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "region_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "gpu_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "pricing_mode": {
+          "type": "string",
+          "enum": [
+            "SPOT",
+            "ON_DEMAND",
+            "RESERVED"
+          ]
+        },
+        "previous_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "current_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "utilization_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "surge_multiplier": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.0
+        },
+        "pricing_model": {
+          "type": "string",
+          "default": "hybrid-utilization-auction"
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

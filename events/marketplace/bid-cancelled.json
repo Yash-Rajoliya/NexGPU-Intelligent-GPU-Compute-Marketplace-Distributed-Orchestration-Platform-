@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/marketplace/bid-cancelled.json",
+  "title": "BidCancelledEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "marketplace.bid.cancelled.v1" },
+    "source": { "type": "string", "const": "marketplace-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bid_id", "auction_id", "tenant_id", "reason", "cancelled_at"],
+      "properties": {
+        "bid_id": { "type": "string" },
+        "auction_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "reason": { "type": "string" },
+        "cancelled_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/market/auction-opened.v1.json",
+  "title": "AuctionOpenedEvent",
+  "description": "Emitted when a GPU capacity auction round opens for bidding.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "auction_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "market.auction.opened"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "auction_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "gpu_model",
+        "available_gpu_count",
+        "pricing_mode",
+        "mechanism",
+        "reserve_price_per_gpu_hour",
+        "currency",
+        "starts_at",
+        "ends_at",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "region_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gpu_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "available_gpu_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pricing_mode": {
+          "type": "string",
+          "enum": [
+            "SPOT",
+            "ON_DEMAND",
+            "RESERVED"
+          ]
+        },
+        "mechanism": {
+          "type": "string",
+          "enum": [
+            "CONTINUOUS_DOUBLE_AUCTION",
+            "SEALED_BID_UNIFORM_PRICE",
+            "SPOT_DUTCH"
+          ]
+        },
+        "reserve_price_per_gpu_hour": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "starts_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ends_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "SCHEDULED",
+            "RUNNING"
+          ]
+        }
+      }
+    }
+  }
+}

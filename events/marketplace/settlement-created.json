@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/marketplace/settlement-created.json",
+  "title": "SettlementCreatedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "marketplace.settlement.created.v1" },
+    "source": { "type": "string", "const": "marketplace-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "settlement_id",
+        "order_id",
+        "tenant_id",
+        "provider_id",
+        "amount",
+        "currency",
+        "created_at"
+      ],
+      "properties": {
+        "settlement_id": { "type": "string" },
+        "order_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "amount": { "type": "number", "minimum": 0 },
+        "currency": { "type": "string" },
+        "platform_fee": { "type": "number", "minimum": 0 },
+        "provider_amount": { "type": "number", "minimum": 0 },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
