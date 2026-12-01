@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package dynamic.gpu.agent.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.agent.v1";
+option java_outer_classname = "ProviderAgentProto";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+import "proto/agent/heartbeat.proto";
+import "proto/agent/telemetry.proto";
+
+service ProviderAgentService {
+  // Registers a provider agent and node with the control plane.
+  rpc RegisterAgent(RegisterAgentRequest) returns (RegisterAgentResponse);
+
+  // Sends a single heartbeat from the agent.
+  rpc SendHeartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // Bidirectional heartbeat stream for low-latency liveness and control signals.
+  rpc StreamHeartbeats(stream HeartbeatRequest) returns (stream HeartbeatResponse);
+
+  // Publishes a batch of node and GPU telemetry snapshots.
+  rpc PushTelemetry(TelemetryBatch) returns (TelemetryAck);
+
+  // Streams continuous telemetry snapshots from the agent.
+  rpc StreamTelemetry(stream TelemetrySnapshot) returns (TelemetryAck);
+
+  // Requests a state transition (e.g., drain, quarantine, resume) on an agent.
+  rpc SetAgentState(SetAgentStateRequest) returns (SetAgentStateResponse);
+
+  // Returns agent service health/readiness metadata.
+  rpc GetAgentHealth(google.protobuf.Empty) returns (AgentHealthResponse);
+}
+
+message RegisterAgentRequest {
+  string agent_id = 1;
+  string provider_id = 2;
+  string cluster_id = 3;
+  string node_id = 4;
+
+  string hostname = 5;
+  string region = 6;
+  string availability_zone = 7;
+  string agent_version = 8;
+
+  NodeResourceSummary initial_capacity = 9;
+  TelemetrySnapshot initial_telemetry = 10;
+  map<string, string> labels = 11;
+
+  google.protobuf.Timestamp registered_at = 12;
+}
+
+message RegisterAgentResponse {
+  string agent_id = 1;
+  string node_id = 2;
+  bool accepted = 3;
+  string assigned_session_id = 4;
+  uint32 heartbeat_interval_seconds = 5;
+  uint32 telemetry_interval_seconds = 6;
+  string message = 7;
+  google.protobuf.Timestamp registered_at = 8;
+}
+
+message SetAgentStateRequest {
+  string agent_id = 1;
+  string node_id = 2;
+  AgentState target_state = 3;
+  string reason = 4;
+  bool force = 5;
+}
+
+message SetAgentStateResponse {
+  string agent_id = 1;
+  string node_id = 2;
+  AgentState current_state = 3;
+  bool applied = 4;
+  string message = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message AgentHealthResponse {
+  bool healthy = 1;
+  bool ready = 2;
+  string agent_id = 3;
+  string agent_version = 4;
+  AgentState state = 5;
+  google.protobuf.Timestamp observed_at = 6;
+}

@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package dynamic.gpu.agent.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.agent.v1";
+option java_outer_classname = "AgentTelemetryProto";
+
+import "google/protobuf/timestamp.proto";
+
+// Node, GPU device, interconnect topology, and workload telemetry payload.
+message TelemetrySnapshot {
+  string snapshot_id = 1;
+  string agent_id = 2;
+  string provider_id = 3;
+  string cluster_id = 4;
+  string node_id = 5;
+
+  repeated GpuTelemetry gpus = 6;
+  GpuTopologyTelemetry topology = 7;
+  HostTelemetry host = 8;
+  repeated WorkloadTelemetry workloads = 9;
+
+  google.protobuf.Timestamp collected_at = 10;
+}
+
+message TelemetryBatch {
+  string batch_id = 1;
+  string agent_id = 2;
+  string provider_id = 3;
+  string cluster_id = 4;
+
+  repeated TelemetrySnapshot snapshots = 5;
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+message TelemetryAck {
+  string batch_id = 1;
+  string agent_id = 2;
+  uint32 accepted_snapshots = 3;
+  uint32 rejected_snapshots = 4;
+  string message = 5;
+  google.protobuf.Timestamp received_at = 6;
+}
+
+message GpuTelemetry {
+  string gpu_id = 1;
+  string model = 2;
+  string vendor = 3;
+  string architecture = 4;
+  uint32 device_index = 5;
+  string uuid = 6;
+
+  GpuHealthState health_state = 7;
+  bool mig_enabled = 8;
+  bool allocated_exclusive = 9;
+
+  uint64 memory_total_mib = 10;
+  uint64 memory_used_mib = 11;
+  uint64 memory_free_mib = 12;
+
+  double gpu_utilization_percent = 13;
+  double memory_bandwidth_utilization_percent = 14;
+  double encoder_utilization_percent = 15;
+  double decoder_utilization_percent = 16;
+
+  double temperature_celsius = 17;
+  double power_draw_watts = 18;
+  double power_limit_watts = 19;
+  uint32 fan_speed_percent = 20;
+
+  uint64 ecc_single_bit_errors = 21;
+  uint64 ecc_double_bit_errors = 22;
+  uint64 xid_errors_last_hour = 23;
+  uint64 retired_pages_count = 24;
+}
+
+enum GpuHealthState {
+  GPU_HEALTH_STATE_UNSPECIFIED = 0;
+  GPU_HEALTH_STATE_HEALTHY = 1;
+  GPU_HEALTH_STATE_WARNING = 2;
+  GPU_HEALTH_STATE_UNHEALTHY = 3;
+  GPU_HEALTH_STATE_QUARANTINED = 4;
+  GPU_HEALTH_STATE_OFFLINE = 5;
+}
+
+message GpuTopologyTelemetry {
+  string interconnect_type = 1; // e.g., nvlink-4, nvlink-3, pcie-gen5, pcie-gen4
+  bool nvswitch_present = 2;
+  repeated GpuInterconnectLink links = 3;
+}
+
+message GpuInterconnectLink {
+  uint32 source_gpu_index = 1;
+  uint32 target_gpu_index = 2;
+  string link_type = 3;
+  double bandwidth_gbps = 4;
+  double utilization_percent = 5;
+  uint64 error_count = 6;
+}
+
+message HostTelemetry {
+  double cpu_utilization_percent = 1;
+  uint64 memory_total_mib = 2;
+  uint64 memory_used_mib = 3;
+  double load_average_1m = 4;
+  double load_average_5m = 5;
+  double pcie_rx_mb_per_sec = 6;
+  double pcie_tx_mb_per_sec = 7;
+}
+
+message WorkloadTelemetry {
+  string workload_id = 1;
+  string placement_id = 2;
+  repeated uint32 assigned_gpu_indices = 3;
+  double gpu_utilization_percent = 4;
+  uint64 gpu_memory_used_mib = 5;
+  string state = 6;
+}

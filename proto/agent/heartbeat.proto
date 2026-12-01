@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package dynamic.gpu.agent.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.agent.v1";
+option java_outer_classname = "AgentHeartbeatProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// Periodic liveness and capacity heartbeat emitted by a provider agent.
+message HeartbeatRequest {
+  string heartbeat_id = 1;
+  string agent_id = 2;
+  string provider_id = 3;
+  string cluster_id = 4;
+  string node_id = 5;
+
+  string agent_version = 6;
+  string region = 7;
+  string availability_zone = 8;
+
+  AgentState state = 9;
+  NodeHealthStatus node_health = 10;
+  bool schedulable = 11;
+
+  NodeResourceSummary capacity = 12;
+  repeated string active_workload_ids = 13;
+  repeated string quarantined_gpu_ids = 14;
+
+  google.protobuf.Duration uptime = 15;
+  google.protobuf.Timestamp sent_at = 16;
+  google.protobuf.Timestamp next_expected_at = 17;
+}
+
+message HeartbeatResponse {
+  string heartbeat_id = 1;
+  string agent_id = 2;
+  string node_id = 3;
+
+  bool acknowledged = 4;
+  HeartbeatAction required_action = 5;
+
+  google.protobuf.Duration recommended_interval = 6;
+  uint32 missed_heartbeat_count = 7;
+
+  string message = 8;
+  google.protobuf.Timestamp server_time = 9;
+}
+
+enum AgentState {
+  AGENT_STATE_UNSPECIFIED = 0;
+  AGENT_STARTING = 1;
+  AGENT_READY = 2;
+  AGENT_DEGRADED = 3;
+  AGENT_DRAINING = 4;
+  AGENT_QUARANTINED = 5;
+  AGENT_STOPPING = 6;
+}
+
+enum NodeHealthStatus {
+  NODE_HEALTH_STATUS_UNSPECIFIED = 0;
+  NODE_HEALTH_HEALTHY = 1;
+  NODE_HEALTH_WARNING = 2;
+  NODE_HEALTH_UNHEALTHY = 3;
+  NODE_HEALTH_OFFLINE = 4;
+}
+
+enum HeartbeatAction {
+  HEARTBEAT_ACTION_UNSPECIFIED = 0;
+  HEARTBEAT_ACTION_NONE = 1;
+  HEARTBEAT_ACTION_RESYNC_TELEMETRY = 2;
+  HEARTBEAT_ACTION_DRAIN_NODE = 3;
+  HEARTBEAT_ACTION_QUARANTINE_NODE = 4;
+  HEARTBEAT_ACTION_RECONNECT = 5;
+}
+
+message NodeResourceSummary {
+  uint64 total_cpu_milli = 1;
+  uint64 available_cpu_milli = 2;
+
+  uint64 total_memory_mib = 3;
+  uint64 available_memory_mib = 4;
+
+  uint32 total_gpus = 5;
+  uint32 available_gpus = 6;
+
+  uint64 total_gpu_memory_mib = 7;
+  uint64 available_gpu_memory_mib = 8;
+}
