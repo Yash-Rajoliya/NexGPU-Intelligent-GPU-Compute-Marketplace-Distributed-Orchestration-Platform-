@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
@@ -7,13 +6,13 @@ EVENT_DIR="$ROOT_DIR/events"
 OUTPUT_DIR="$EVENT_DIR/generated"
 OUTPUT_FILE="$OUTPUT_DIR/event-catalog.md"
 
-command -v python3 >/dev/null || {
+command -v python3 >/dev/null 2>&1 || {
   echo "ERROR: Python 3 is required." >&2
   exit 1
 }
 
 [[ -d "$EVENT_DIR" ]] || {
-  echo "ERROR: events directory not found." >&2
+  echo "ERROR: events directory not found: $EVENT_DIR" >&2
   exit 1
 }
 
@@ -24,11 +23,12 @@ import json
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1])
-output = Path(sys.argv[2])
+root = Path(sys.argv[1]).resolve()
+output = Path(sys.argv[2]).resolve()
+
 files = sorted(
     p for p in root.rglob("*.json")
-    if "generated" not in p.parts
+    if output != p.resolve() and output not in p.resolve().parents
 )
 
 rows = []
@@ -36,7 +36,10 @@ for path in files:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
-        raise SystemExit(f"Invalid JSON in {path}: {exc}")
+        raise SystemExit(f"Invalid JSON in {path}: {exc}") from exc
+
+    if not isinstance(data, dict):
+        data = {}
 
     title = (
         data.get("title")
@@ -47,6 +50,9 @@ for path in files:
     description = data.get("description", "")
     rows.append((path.relative_to(root).as_posix(), str(title), str(description)))
 
+def escape_cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+
 lines = [
     "# Event Catalog",
     "",
@@ -56,9 +62,8 @@ lines = [
     "|---|---|---|",
 ]
 for file, title, description in rows:
-    escape = lambda value: value.replace("|", "\\|").replace("\n", " ")
     lines.append(
-        f"| `{escape(file)}` | {escape(title)} | {escape(description)} |"
+        f"| `{escape_cell(file)}` | {escape_cell(title)} | {escape_cell(description)} |"
     )
 
 output.write_text("\n".join(lines) + "\n", encoding="utf-8")

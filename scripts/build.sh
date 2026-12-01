@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
@@ -10,9 +9,38 @@ JAVA_SERVICES=(
   capacity-service scheduler-service checkpoint-service billing-service
 )
 
+HAS_GO=0
+if [[ -f "agents/provider-agent/go.mod" ]]; then
+  HAS_GO=1
+fi
+
+HAS_PY=0
+if [[ -f "services/prediction-service/pyproject.toml" ]]; then
+  HAS_PY=1
+fi
+
+command -v mvn >/dev/null 2>&1 || {
+  echo "ERROR: Maven is required for Java builds." >&2
+  exit 1
+}
+
+if (( HAS_GO == 1 )); then
+  command -v go >/dev/null 2>&1 || {
+    echo "ERROR: Go is required to build provider-agent." >&2
+    exit 1
+  }
+fi
+
+if (( HAS_PY == 1 )); then
+  if ! command -v uv >/dev/null 2>&1 && ! command -v python3 >/dev/null 2>&1; then
+    echo "ERROR: Python 3 or uv is required." >&2
+    exit 1
+  fi
+fi
+
 build_maven() {
   local dir="$1"
-  if [[ -f "$dir/pom.xml" ]]; then
+  if [[ -d "$dir" && -f "$dir/pom.xml" ]]; then
     echo "==> Maven build: $dir"
     (cd "$dir" && mvn -B -DskipTests package)
   else
@@ -22,11 +50,15 @@ build_maven() {
 
 build_node() {
   local dir="$1"
-  if [[ -f "$dir/package.json" ]]; then
+  if [[ -d "$dir" && -f "$dir/package.json" ]]; then
+    command -v npm >/dev/null 2>&1 || {
+      echo "ERROR: npm is required to build $dir." >&2
+      exit 1
+    }
     echo "==> Frontend build: $dir"
     (
       cd "$dir"
-      if [[ -f package-lock.json ]]; then
+      if [[ -f "package-lock.json" ]]; then
         npm ci
       else
         npm install
@@ -38,35 +70,23 @@ build_node() {
   fi
 }
 
-command -v mvn >/dev/null || {
-  echo "ERROR: Maven is required for Java builds." >&2
-  exit 1
-}
-
 for service in "${JAVA_SERVICES[@]}"; do
   build_maven "services/$service"
 done
 
 build_maven "runtimes/kubernetes-scheduler"
 
-if [[ -f agents/provider-agent/go.mod ]]; then
-  command -v go >/dev/null || {
-    echo "ERROR: Go is required to build provider-agent." >&2
-    exit 1
-  }
+if (( HAS_GO == 1 )); then
   echo "==> Go build: agents/provider-agent"
-  (cd agents/provider-agent && go build ./...)
+  (cd "agents/provider-agent" && go build ./...)
 fi
 
-if [[ -f services/prediction-service/pyproject.toml ]]; then
+if (( HAS_PY == 1 )); then
   echo "==> Python project detected: services/prediction-service"
-  if command -v uv >/dev/null; then
-    (cd services/prediction-service && uv run python -m compileall .)
-  elif command -v python3 >/dev/null; then
-    (cd services/prediction-service && python3 -m compileall .)
+  if command -v uv >/dev/null 2>&1; then
+    (cd "services/prediction-service" && uv run python -m compileall .)
   else
-    echo "ERROR: Python 3 or uv is required." >&2
-    exit 1
+    (cd "services/prediction-service" && python3 -m compileall .)
   fi
 fi
 
