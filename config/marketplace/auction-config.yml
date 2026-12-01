@@ -3,7 +3,7 @@ auction-config:
   supported-mechanisms:
     - continuous-double-auction
     - sealed-bid-uniform-price
-    - spot- dutch
+    - spot-dutch
   timing:
     round-duration-seconds: 30
     clearing-interval-seconds: 5
