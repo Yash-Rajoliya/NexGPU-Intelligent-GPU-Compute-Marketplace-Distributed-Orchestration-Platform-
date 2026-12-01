@@ -1,0 +1,3 @@
+-- AI GENERATION PLACEHOLDER
+-- File: dynamic-gpu-marketplace/db/migrations/V006__create_nodes.sql
+-- Generate the complete SQL schema/migration/seed content here.

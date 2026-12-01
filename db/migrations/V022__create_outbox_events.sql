@@ -1,0 +1,3 @@
+-- AI GENERATION PLACEHOLDER
+-- File: dynamic-gpu-marketplace/db/migrations/V022__create_outbox_events.sql
+-- Generate the complete SQL schema/migration/seed content here.
