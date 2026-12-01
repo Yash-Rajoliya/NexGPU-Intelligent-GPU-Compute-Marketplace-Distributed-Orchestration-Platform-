@@ -1,5 +1,113 @@
 {
-  "_placeholder": true,
-  "_file": "dynamic-gpu-marketplace/events/workload/workload-validated.json",
-  "_note": "Replace this placeholder with the complete schema/configuration during AI code generation."
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/workload/workload-validated.v1.json",
+  "title": "WorkloadValidatedEvent",
+  "description": "Emitted when a workload passes quota, policy, security, and resource specification validation.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "tenant_id",
+    "workload_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "workload.validated"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workload_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "validated_by_service",
+        "status",
+        "quota_checked",
+        "checkpoint_enabled"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "validated_by_service": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "const": "QUEUED"
+        },
+        "quota_checked": {
+          "type": "boolean"
+        },
+        "checkpoint_enabled": {
+          "type": "boolean"
+        },
+        "estimated_hourly_cost_micros": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]{3}$"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      }
+    }
+  }
 }

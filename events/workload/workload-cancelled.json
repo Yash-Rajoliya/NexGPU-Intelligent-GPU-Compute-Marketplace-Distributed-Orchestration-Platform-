@@ -1,28 +1,111 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "events/workload/workload-cancelled.json",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/workload/workload-cancelled.v1.json",
   "title": "WorkloadCancelledEvent",
+  "description": "Emitted when a workload is cancelled by a user, tenant policy, or system operator before completion.",
   "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "tenant_id",
+    "workload_id",
+    "data"
+  ],
   "additionalProperties": false,
-  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
   "properties": {
-    "specversion": { "type": "string", "const": "1.0" },
-    "id": { "type": "string" },
-    "type": { "type": "string", "const": "workload.cancelled.v1" },
-    "source": { "type": "string", "const": "workload-service" },
-    "time": { "type": "string", "format": "date-time" },
-    "subject": { "type": "string" },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "workload.cancelled"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workload_id": {
+      "type": "string",
+      "format": "uuid"
+    },
     "data": {
       "type": "object",
+      "required": [
+        "cancelled_by",
+        "reason",
+        "cancelled_at",
+        "status"
+      ],
       "additionalProperties": false,
-      "required": ["workload_id", "tenant_id", "reason", "cancelled_at"],
       "properties": {
-        "workload_id": { "type": "string" },
-        "tenant_id": { "type": "string" },
-        "placement_id": { "type": "string" },
-        "reason": { "type": "string" },
-        "cancelled_by": { "type": "string" },
-        "cancelled_at": { "type": "string", "format": "date-time" }
+        "placement_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "cancelled_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checkpoint_saved": {
+          "type": "boolean",
+          "default": false
+        },
+        "checkpoint_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "cancelled_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "const": "CANCELLED"
+        }
       }
     }
   }

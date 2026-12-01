@@ -1,65 +1,163 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "events/workload/workload-submitted.json",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/workload/workload-submitted.v1.json",
   "title": "WorkloadSubmittedEvent",
+  "description": "Emitted when a workload is submitted by a tenant or user into the scheduling pipeline.",
   "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "tenant_id",
+    "workload_id",
+    "data"
+  ],
   "additionalProperties": false,
-  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
   "properties": {
-    "specversion": {
+    "event_id": {
       "type": "string",
-      "const": "1.0"
+      "format": "uuid"
     },
-    "id": {
+    "event_type": {
       "type": "string",
-      "minLength": 1
+      "const": "workload.submitted"
     },
-    "type": {
+    "schema_version": {
       "type": "string",
-      "const": "workload.submitted.v1"
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
-    "source": {
-      "type": "string",
-      "const": "workload-service"
-    },
-    "time": {
+    "occurred_at": {
       "type": "string",
       "format": "date-time"
     },
-    "subject": {
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
       "type": "string",
       "minLength": 1
     },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workload_id": {
+      "type": "string",
+      "format": "uuid"
+    },
     "data": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
-        "workload_id",
-        "tenant_id",
         "name",
+        "image",
         "gpu_count",
-        "status",
-        "submitted_at"
+        "priority",
+        "restart_policy",
+        "checkpoint_policy"
       ],
+      "additionalProperties": false,
       "properties": {
-        "workload_id": { "type": "string" },
-        "tenant_id": { "type": "string" },
-        "name": { "type": "string" },
-        "gpu_count": { "type": "integer", "minimum": 0 },
-        "gpu_model": { "type": "string" },
-        "cpu_milli": { "type": "integer", "minimum": 0 },
-        "memory_mib": { "type": "integer", "minimum": 0 },
+        "submitted_by_user_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "gpu_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gpu_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "min_gpu_memory_mib": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
         "priority": {
           "type": "string",
-          "enum": ["LOW", "NORMAL", "HIGH", "CRITICAL"]
+          "enum": [
+            "LOW",
+            "NORMAL",
+            "HIGH",
+            "CRITICAL"
+          ]
         },
-        "status": {
+        "restart_policy": {
           "type": "string",
-          "const": "QUEUED"
+          "enum": [
+            "NEVER",
+            "ON_FAILURE",
+            "ALWAYS"
+          ]
         },
-        "submitted_at": {
+        "checkpoint_policy": {
           "type": "string",
+          "enum": [
+            "DISABLED",
+            "PERIODIC",
+            "ON_PREEMPTION",
+            "PERIODIC_AND_ON_PREEMPTION"
+          ]
+        },
+        "deadline_at": {
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "date-time"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
         }
       }
     }

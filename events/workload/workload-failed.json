@@ -1,35 +1,126 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "events/workload/workload-failed.json",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/workload/workload-failed.v1.json",
   "title": "WorkloadFailedEvent",
+  "description": "Emitted when a workload fails or is preempted during scheduling or execution.",
   "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "tenant_id",
+    "workload_id",
+    "data"
+  ],
   "additionalProperties": false,
-  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
   "properties": {
-    "specversion": { "type": "string", "const": "1.0" },
-    "id": { "type": "string" },
-    "type": { "type": "string", "const": "workload.failed.v1" },
-    "source": { "type": "string", "const": "workload-service" },
-    "time": { "type": "string", "format": "date-time" },
-    "subject": { "type": "string" },
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "workload.failed"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workload_id": {
+      "type": "string",
+      "format": "uuid"
+    },
     "data": {
       "type": "object",
-      "additionalProperties": false,
       "required": [
-        "workload_id",
-        "tenant_id",
         "failure_code",
         "failure_message",
-        "failed_at"
+        "recoverable",
+        "restart_count",
+        "failed_at",
+        "status"
       ],
+      "additionalProperties": false,
       "properties": {
-        "workload_id": { "type": "string" },
-        "tenant_id": { "type": "string" },
-        "placement_id": { "type": "string" },
-        "failure_code": { "type": "string" },
-        "failure_message": { "type": "string" },
-        "retryable": { "type": "boolean" },
-        "failed_at": { "type": "string", "format": "date-time" }
+        "placement_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "failure_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "failure_message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "recoverable": {
+          "type": "boolean"
+        },
+        "restart_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latest_checkpoint_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "failed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "FAILED",
+            "PREEMPTED"
+          ]
+        }
       }
     }
   }
