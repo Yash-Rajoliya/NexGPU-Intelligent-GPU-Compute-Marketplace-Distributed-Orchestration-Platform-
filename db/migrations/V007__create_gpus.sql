@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS gpus (
     gpu_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    provider_id UUID NOT NULL REFERENCES providers(provider_id),
-    cluster_id UUID NOT NULL REFERENCES clusters(cluster_id),
+    provider_id UUID NOT NULL REFERENCES providers(provider_id) ON DELETE RESTRICT,
+    cluster_id UUID NOT NULL REFERENCES clusters(cluster_id) ON DELETE RESTRICT,
     node_id VARCHAR(255) NOT NULL,
     gpu_index INTEGER NOT NULL,
     vendor VARCHAR(128) NOT NULL,
@@ -22,8 +22,17 @@ CREATE TABLE IF NOT EXISTS gpus (
     CONSTRAINT uq_gpu_node_index
         UNIQUE (cluster_id, node_id, gpu_index),
 
+    CONSTRAINT chk_gpu_index
+        CHECK (gpu_index >= 0),
+
     CONSTRAINT chk_gpu_memory
         CHECK (memory_mib > 0),
+
+    CONSTRAINT chk_gpu_bandwidth
+        CHECK (memory_bandwidth_gbps IS NULL OR memory_bandwidth_gbps > 0),
+
+    CONSTRAINT chk_gpu_compute
+        CHECK (compute_milli > 0),
 
     CONSTRAINT chk_gpu_status
         CHECK (status IN (
@@ -43,7 +52,10 @@ CREATE TABLE IF NOT EXISTS gpus (
             'DEGRADED',
             'UNHEALTHY',
             'UNKNOWN'
-        ))
+        )),
+
+    CONSTRAINT chk_gpu_updated_after_registered
+        CHECK (updated_at >= registered_at)
 );
 
 CREATE INDEX IF NOT EXISTS idx_gpus_cluster_status

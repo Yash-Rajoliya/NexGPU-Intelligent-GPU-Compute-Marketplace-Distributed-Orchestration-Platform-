@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS tenants (
     CONSTRAINT chk_tenants_status
         CHECK (status IN ('ACTIVE', 'SUSPENDED', 'DELETED')),
     CONSTRAINT chk_tenants_currency
-        CHECK (default_currency ~ '^[A-Z]{3}$')
+        CHECK (default_currency ~ '^[A-Z]{3}$'),
+    CONSTRAINT chk_tenants_updated_after_created
+        CHECK (updated_at >= created_at)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tenants_status

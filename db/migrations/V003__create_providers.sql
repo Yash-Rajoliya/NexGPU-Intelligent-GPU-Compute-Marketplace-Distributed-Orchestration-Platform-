@@ -28,7 +28,10 @@ CREATE TABLE IF NOT EXISTS providers (
             'STANDARD',
             'TRUSTED',
             'VERIFIED'
-        ))
+        )),
+
+    CONSTRAINT chk_providers_updated_after_created
+        CHECK (updated_at >= created_at)
 );
 
 CREATE INDEX IF NOT EXISTS idx_providers_status

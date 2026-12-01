@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS users (
     user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id),
+    tenant_id UUID NOT NULL REFERENCES tenants(tenant_id) ON DELETE RESTRICT,
     external_subject VARCHAR(255),
     email VARCHAR(320) NOT NULL,
     display_name VARCHAR(255),
@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT chk_users_status
-        CHECK (status IN ('ACTIVE', 'SUSPENDED', 'DISABLED'))
+        CHECK (status IN ('ACTIVE', 'SUSPENDED', 'DISABLED')),
+    CONSTRAINT chk_users_updated_after_created
+        CHECK (updated_at >= created_at)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_email
