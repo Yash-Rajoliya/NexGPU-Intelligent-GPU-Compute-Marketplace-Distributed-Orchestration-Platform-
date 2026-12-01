@@ -1,0 +1,68 @@
+server:
+  port: ${SERVER_PORT:8080}
+  netty:
+    connection-timeout: ${GATEWAY_CONNECT_TIMEOUT:3s}
+
+spring:
+  application:
+    name: dgcm-api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: ${REDIS_TIMEOUT:500ms}
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 30s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+dgcm:
+  gateway:
+    services:
+      identity-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+      workload-url: ${WORKLOAD_SERVICE_URL:http://localhost:8082}
+      marketplace-url: ${MARKETPLACE_SERVICE_URL:http://localhost:8083}
+      capacity-url: ${CAPACITY_SERVICE_URL:http://localhost:8084}
+      checkpoint-url: ${CHECKPOINT_SERVICE_URL:http://localhost:8085}
+      billing-url: ${BILLING_SERVICE_URL:http://localhost:8086}
+    timeouts:
+      connect-timeout: 3s
+      response-timeout: 30s
+  security:
+    enabled: ${SECURITY_ENABLED:true}
+    jwt-secret: ${JWT_SECRET:change-me-in-production-dgcm-gateway-signing-key-256-bits-min}
+    issuer: ${JWT_ISSUER:dgcm-identity-service}
+    audience: ${JWT_AUDIENCE:dgcm-api}
+    clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
+    tenant-header-name: X-Tenant-Id
+    user-header-name: X-User-Id
+    roles-header-name: X-Roles
+    exempt-paths:
+      - /actuator/health
+      - /actuator/info
+      - /actuator/prometheus
+      - /api/v1/auth/login
+      - /api/v1/auth/refresh
+      - /fallback
+      - /fallback/**
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    default-capacity: ${RATE_LIMIT_CAPACITY:120}
+    default-refill-tokens: ${RATE_LIMIT_REFILL_TOKENS:120}
+    default-refill-period: ${RATE_LIMIT_REFILL_PERIOD:1m}
+    burst-multiplier: ${RATE_LIMIT_BURST_MULTIPLIER:2}
+    key-prefix: ${RATE_LIMIT_KEY_PREFIX:dgcm:rl:}
