@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package dynamic.gpu.checkpoint.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.checkpoint.v1";
+option java_outer_classname = "MigrationProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+service MigrationService {
+  rpc CreateMigrationPlan(CreateMigrationPlanRequest)
+      returns (CreateMigrationPlanResponse);
+
+  rpc StartMigration(StartMigrationRequest)
+      returns (StartMigrationResponse);
+
+  rpc GetMigrationStatus(GetMigrationStatusRequest)
+      returns (GetMigrationStatusResponse);
+
+  rpc CancelMigration(CancelMigrationRequest)
+      returns (CancelMigrationResponse);
+}
+
+message MigrationPlan {
+  string migration_plan_id = 1;
+  string tenant_id = 2;
+  string workload_id = 3;
+
+  string source_placement_id = 4;
+  string source_node_id = 5;
+  string source_cluster_id = 6;
+  string source_provider_id = 7;
+
+  string target_placement_id = 8;
+  string target_node_id = 9;
+  string target_cluster_id = 10;
+  string target_provider_id = 11;
+
+  MigrationTrigger trigger = 12;
+  MigrationExecutionMode execution_mode = 13;
+
+  google.protobuf.Duration checkpoint_timeout = 14;
+  google.protobuf.Duration drain_timeout = 15;
+  google.protobuf.Duration target_placement_timeout = 16;
+  google.protobuf.Duration max_downtime_target = 17;
+
+  bool fence_previous_worker = 18;
+  bool require_checkpoint_commit = 19;
+  bool auto_recover_on_target = 20;
+
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp expires_at = 22;
+}
+
+enum MigrationTrigger {
+  MIGRATION_TRIGGER_UNSPECIFIED = 0;
+  PROVIDER_DEGRADED = 1;
+  SPOT_RECLAIM_NOTICE = 2;
+  NODE_DRAIN = 3;
+  PRICE_SPIKE_EXCEEDED = 4;
+  GPU_HEALTH_DEGRADED = 5;
+  OPERATOR_REQUESTED = 6;
+}
+
+enum MigrationExecutionMode {
+  MIGRATION_EXECUTION_MODE_UNSPECIFIED = 0;
+  CHECKPOINT_AND_RESCHEDULE = 1;
+  LIVE_CHECKPOINT_AND_MIGRATE = 2;
+  STOP_CHECKPOINT_AND_RELOCATE = 3;
+}
+
+enum MigrationPhase {
+  MIGRATION_PHASE_UNSPECIFIED = 0;
+  PHASE_PLANNING = 1;
+  PHASE_CAPTURING_CHECKPOINT = 2;
+  PHASE_DRAINING_SOURCE = 3;
+  PHASE_FENCING_SOURCE = 4;
+  PHASE_ALLOCATING_TARGET = 5;
+  PHASE_RESTORING_CHECKPOINT = 6;
+  PHASE_STARTING_TARGET = 7;
+  PHASE_COMPLETED = 8;
+}
+
+enum MigrationStatus {
+  MIGRATION_STATUS_UNSPECIFIED = 0;
+  MIGRATION_PENDING = 1;
+  MIGRATION_IN_PROGRESS = 2;
+  MIGRATION_SUCCEEDED = 3;
+  MIGRATION_FAILED = 4;
+  MIGRATION_CANCELLED = 5;
+  MIGRATION_TIMED_OUT = 6;
+}
+
+message CreateMigrationPlanRequest {
+  string tenant_id = 1;
+  string workload_id = 2;
+  string source_placement_id = 3;
+
+  string preferred_target_node_id = 4;
+  string preferred_target_cluster_id = 5;
+  string preferred_target_provider_id = 6;
+
+  MigrationTrigger trigger = 7;
+  MigrationExecutionMode execution_mode = 8;
+
+  google.protobuf.Duration checkpoint_timeout = 9;
+  google.protobuf.Duration drain_timeout = 10;
+  google.protobuf.Duration max_downtime_target = 11;
+
+  bool fence_previous_worker = 12;
+  bool require_checkpoint_commit = 13;
+  bool auto_recover_on_target = 14;
+  string idempotency_key = 15;
+}
+
+message CreateMigrationPlanResponse {
+  MigrationPlan plan = 1;
+}
+
+message StartMigrationRequest {
+  string migration_plan_id = 1;
+  string idempotency_key = 2;
+}
+
+message StartMigrationResponse {
+  string migration_id = 1;
+  string migration_plan_id = 2;
+  MigrationStatus status = 3;
+  MigrationPhase phase = 4;
+  google.protobuf.Timestamp started_at = 5;
+}
+
+message GetMigrationStatusRequest {
+  string migration_id = 1;
+  string tenant_id = 2;
+}
+
+message GetMigrationStatusResponse {
+  string migration_id = 1;
+  string migration_plan_id = 2;
+  string workload_id = 3;
+
+  MigrationStatus status = 4;
+  MigrationPhase phase = 5;
+
+  string checkpoint_id = 6;
+  string target_placement_id = 7;
+  string target_node_id = 8;
+  string target_cluster_id = 9;
+  string target_provider_id = 10;
+
+  uint32 progress_percent = 11;
+  google.protobuf.Duration observed_downtime = 12;
+
+  string failure_code = 13;
+  string failure_message = 14;
+
+  google.protobuf.Timestamp started_at = 15;
+  google.protobuf.Timestamp completed_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+message CancelMigrationRequest {
+  string migration_id = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  bool rollback_to_source = 4;
+  string idempotency_key = 5;
+}
+
+message CancelMigrationResponse {
+  bool cancelled = 1;
+  MigrationStatus status = 2;
+  string message = 3;
+  google.protobuf.Timestamp cancelled_at = 4;
+}

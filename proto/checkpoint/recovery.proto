@@ -1,0 +1,180 @@
+syntax = "proto3";
+
+package dynamic.gpu.checkpoint.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.checkpoint.v1";
+option java_outer_classname = "RecoveryProto";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+service RecoveryService {
+  rpc CreateRecoveryPlan(CreateRecoveryPlanRequest)
+      returns (CreateRecoveryPlanResponse);
+
+  rpc StartRecovery(StartRecoveryRequest)
+      returns (StartRecoveryResponse);
+
+  rpc GetRecoveryStatus(GetRecoveryStatusRequest)
+      returns (GetRecoveryStatusResponse);
+
+  rpc CancelRecovery(CancelRecoveryRequest)
+      returns (CancelRecoveryResponse);
+
+  rpc ValidateCheckpoint(ValidateCheckpointRequest)
+      returns (ValidateCheckpointResponse);
+}
+
+message RecoveryPlan {
+  string recovery_plan_id = 1;
+
+  string tenant_id = 2;
+  string workload_id = 3;
+
+  string checkpoint_id = 4;
+
+  string target_provider_id = 5;
+  string target_cluster_id = 6;
+
+  RecoveryStrategy strategy = 7;
+
+  uint32 max_attempts = 8;
+  google.protobuf.Duration retry_backoff = 9;
+
+  bool allow_different_gpu_model = 10;
+
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp expires_at = 12;
+
+  string migration_id = 13;
+}
+
+enum RecoveryStrategy {
+  RECOVERY_STRATEGY_UNSPECIFIED = 0;
+  SAME_NODE = 1;
+  SAME_CLUSTER = 2;
+  SAME_PROVIDER = 3;
+  ANY_PROVIDER = 4;
+}
+
+message CreateRecoveryPlanRequest {
+  string tenant_id = 1;
+  string workload_id = 2;
+
+  string checkpoint_id = 3;
+
+  RecoveryStrategy strategy = 4;
+
+  string preferred_provider_id = 5;
+  string preferred_cluster_id = 6;
+
+  uint32 max_attempts = 7;
+  string idempotency_key = 8;
+
+  google.protobuf.Duration retry_backoff = 9;
+  bool allow_different_gpu_model = 10;
+  string migration_id = 11;
+}
+
+message CreateRecoveryPlanResponse {
+  RecoveryPlan plan = 1;
+}
+
+message StartRecoveryRequest {
+  string recovery_plan_id = 1;
+  string idempotency_key = 2;
+}
+
+message StartRecoveryResponse {
+  string recovery_id = 1;
+  RecoveryStatus status = 2;
+
+  google.protobuf.Timestamp started_at = 3;
+}
+
+message GetRecoveryStatusRequest {
+  string recovery_id = 1;
+  string tenant_id = 2;
+}
+
+message GetRecoveryStatusResponse {
+  string recovery_id = 1;
+  string recovery_plan_id = 2;
+  string workload_id = 3;
+
+  RecoveryStatus status = 4;
+
+  string target_provider_id = 5;
+  string target_cluster_id = 6;
+  string target_node_id = 7;
+
+  string failure_code = 8;
+  string failure_message = 9;
+
+  uint32 attempt_count = 10;
+
+  google.protobuf.Timestamp started_at = 11;
+  google.protobuf.Timestamp completed_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+
+  string checkpoint_id = 14;
+  uint32 progress_percent = 15;
+  uint64 restored_bytes = 16;
+}
+
+enum RecoveryStatus {
+  RECOVERY_STATUS_UNSPECIFIED = 0;
+  RECOVERY_PENDING = 1;
+  RECOVERY_VALIDATING = 2;
+  RECOVERY_WAITING_FOR_CAPACITY = 3;
+  RECOVERY_RESTORING = 4;
+  RECOVERY_STARTING = 5;
+  RECOVERY_RUNNING = 6;
+  RECOVERY_COMPLETED = 7;
+  RECOVERY_FAILED = 8;
+  RECOVERY_CANCELLED = 9;
+}
+
+message CancelRecoveryRequest {
+  string recovery_id = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  string idempotency_key = 4;
+}
+
+message CancelRecoveryResponse {
+  bool cancelled = 1;
+  google.protobuf.Timestamp cancelled_at = 2;
+}
+
+message ValidateCheckpointRequest {
+  string checkpoint_id = 1;
+  string workload_id = 2;
+  string tenant_id = 3;
+}
+
+message ValidateCheckpointResponse {
+  bool valid = 1;
+
+  uint64 size_bytes = 2;
+  string checksum = 3;
+
+  string storage_uri = 4;
+
+  CheckpointValidationStatus status = 5;
+
+  string failure_code = 6;
+  string failure_message = 7;
+
+  google.protobuf.Timestamp validated_at = 8;
+}
+
+enum CheckpointValidationStatus {
+  CHECKPOINT_VALIDATION_STATUS_UNSPECIFIED = 0;
+  CHECKPOINT_VALID = 1;
+  CHECKPOINT_MISSING = 2;
+  CHECKPOINT_CORRUPTED = 3;
+  CHECKPOINT_INCOMPATIBLE = 4;
+  CHECKPOINT_EXPIRED = 5;
+}

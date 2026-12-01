@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package dynamic.gpu.scheduler.v1;
+
+option java_multiple_files = true;
+option java_package = "com.dynamicgpu.scheduler.v1";
+option java_outer_classname = "SchedulerCheckpointProto";
+
+import "google/protobuf/timestamp.proto";
+
+message CheckpointReference {
+  string checkpoint_id = 1;
+  string workload_id = 2;
+  string tenant_id = 3;
+
+  string storage_uri = 4;
+  string object_key = 5;
+
+  uint64 size_bytes = 6;
+  string checksum = 7;
+
+  CheckpointState state = 8;
+
+  uint64 sequence_number = 9;
+
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+
+  CheckpointType checkpoint_type = 12;
+  string checksum_algorithm = 13;
+  string compression_algorithm = 14;
+  string source_node_id = 15;
+  string migration_id = 16;
+  string recovery_id = 17;
+}
+
+enum CheckpointState {
+  CHECKPOINT_STATE_UNSPECIFIED = 0;
+  CHECKPOINT_PENDING = 1;
+  CHECKPOINT_CREATING = 2;
+  CHECKPOINT_READY = 3;
+  CHECKPOINT_RESTORING = 4;
+  CHECKPOINT_DELETED = 5;
+  CHECKPOINT_FAILED = 6;
+}
+
+enum CheckpointType {
+  CHECKPOINT_TYPE_UNSPECIFIED = 0;
+  PERIODIC_CHECKPOINT = 1;
+  PREEMPTION_CHECKPOINT = 2;
+  MIGRATION_CHECKPOINT = 3;
+  MANUAL_CHECKPOINT = 4;
+}
+
+message CheckpointRequirement {
+  bool required = 1;
+  uint32 max_restore_attempts = 2;
+  string preferred_checkpoint_id = 3;
+  bool require_checksum_verification = 4;
+}
