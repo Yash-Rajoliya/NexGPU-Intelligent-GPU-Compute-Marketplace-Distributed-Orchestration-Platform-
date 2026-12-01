@@ -8,7 +8,7 @@ option java_outer_classname = "SchedulerNodeProto";
 
 import "google/protobuf/timestamp.proto";
 
-// Represents a schedulable compute node registered with a provider cluster.
+/// Represents a schedulable compute node registered with a provider cluster.
 message NodeSpec {
   string node_id = 1;
   string provider_id = 2;
