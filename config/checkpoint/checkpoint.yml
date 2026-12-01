@@ -1,0 +1,42 @@
+checkpoint:
+  enabled: true
+
+  storage:
+    provider: s3
+    bucket: ${CHECKPOINT_BUCKET}
+    region: ${CHECKPOINT_REGION}
+    prefix: checkpoints/
+    encryption: AES256
+
+  creation:
+    enabled: true
+    default-interval: 15m
+    minimum-interval: 1m
+    maximum-size-gb: 500
+
+  retention:
+    default-period: 7d
+    maximum-period: 90d
+    delete-after-expiry: true
+
+  integrity:
+    checksum-algorithm: SHA-256
+    verify-on-upload: true
+    verify-on-download: true
+
+  migration:
+    enabled: true
+    parallelism: 4
+    transfer-timeout: 30m
+    maximum-retries: 3
+
+  recovery:
+    enabled: true
+    maximum-retries: 5
+    recovery-timeout: 30m
+    validate-checkpoint-before-recovery: true
+
+  cleanup:
+    enabled: true
+    interval: 10m
+    batch-size: 1000

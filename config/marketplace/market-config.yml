@@ -1,0 +1,14 @@
+market-config:
+  market-open: true
+  maintenance-mode: false
+  circuit-breakers:
+    max-price-jump-percentage-per-minute: 50.0
+    min-active-providers-for-spot: 3
+    auto-pause-on-feed-stall-seconds: 30
+  quotas:
+    max-open-orders-per-user: 100
+    max-gpu-units-per-order: 512
+    rate-limit-orders-per-second: 50
+  compliance:
+    require-verified-payment-method: true
+    allow-cross-region-matching: true

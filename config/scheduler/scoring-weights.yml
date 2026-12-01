@@ -1,0 +1,9 @@
+scoring-weights:
+  total-weight: 100
+  weights:
+    gpu-fit-and-vram: 25
+    interconnect-and-topology: 20
+    price-and-bid-alignment: 20
+    provider-reliability-sla: 15
+    network-locality: 10
+    thermal-and-power-headroom: 10

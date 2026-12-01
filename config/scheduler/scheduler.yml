@@ -1,0 +1,48 @@
+scheduler:
+  enabled: true
+
+  placement:
+    mode: hybrid
+    decision-timeout: 900ms
+    max-candidates: 100
+    max-placement-attempts: 5
+
+  scoring:
+    weights:
+      gpu-fit: 0.30
+      availability: 0.20
+      price: 0.20
+      locality: 0.10
+      reliability: 0.10
+      fragmentation: 0.05
+      queue-time: 0.05
+
+  constraints:
+    enforce-gpu-memory: true
+    enforce-cpu: true
+    enforce-memory: true
+    enforce-storage: true
+    enforce-region: true
+    enforce-provider-trust: true
+    enforce-node-health: true
+    enforce-tenant-isolation: true
+
+  preemption:
+    enabled: true
+    minimum-priority-difference: 20
+    grace-period: 60s
+    checkpoint-before-preemption: true
+
+  retries:
+    enabled: true
+    max-attempts: 5
+    initial-backoff: 250ms
+    max-backoff: 30s
+    multiplier: 2.0
+    jitter: 0.20
+
+  queue:
+    max-depth: 100000
+    fairness:
+      enabled: true
+      algorithm: weighted-fair-queuing

@@ -1,0 +1,33 @@
+marketplace:
+  auction:
+
+    enabled: true
+
+    default:
+      mechanism: sealed-bid
+      strategy: second-price
+      duration: 60s
+      minimum-bid-increment: 0.01
+      reserve-price-enabled: true
+
+    scheduling:
+      max-concurrent-auctions: 10000
+      clearing-interval: 1s
+      bid-collection-window: 500ms
+
+    anti-sniping:
+      enabled: true
+      threshold: 5s
+      extension: 10s
+      maximum-extensions: 3
+
+    validation:
+      require-funded-account: true
+      require-valid-workload: true
+      require-provider-capacity: true
+      reject-expired-bids: true
+
+    settlement:
+      strategy: clearing-price
+      currency: USD
+      rounding-scale: 8

@@ -1,0 +1,57 @@
+gpu-types:
+  catalog:
+    - id: nvidia-h100-sxm5-80gb
+      vendor: nvidia
+      architecture: hopper
+      model: H100-SXM5
+      vram-gb: 80
+      interconnect: nvlink-4
+      fp8-tflops: 1979
+      bf16-tflops: 989
+      tdp-watts: 700
+      mig-supported: true
+      base-hourly-rate-usd: 3.40
+    - id: nvidia-h100-pcie-80gb
+      vendor: nvidia
+      architecture: hopper
+      model: H100-PCIe
+      vram-gb: 80
+      interconnect: pcie-gen5
+      fp8-tflops: 1513
+      bf16-tflops: 756
+      tdp-watts: 350
+      mig-supported: true
+      base-hourly-rate-usd: 2.85
+    - id: nvidia-a100-sxm4-80gb
+      vendor: nvidia
+      architecture: ampere
+      model: A100-SXM4
+      vram-gb: 80
+      interconnect: nvlink-3
+      fp16-tflops: 312
+      bf16-tflops: 312
+      tdp-watts: 400
+      mig-supported: true
+      base-hourly-rate-usd: 1.85
+    - id: nvidia-a100-pcie-40gb
+      vendor: nvidia
+      architecture: ampere
+      model: A100-PCIe
+      vram-gb: 40
+      interconnect: pcie-gen4
+      fp16-tflops: 312
+      bf16-tflops: 312
+      tdp-watts: 250
+      mig-supported: true
+      base-hourly-rate-usd: 1.25
+    - id: nvidia-l40s-48gb
+      vendor: nvidia
+      architecture: ada-lovelace
+      model: L40S
+      vram-gb: 48
+      interconnect: pcie-gen4
+      fp8-tflops: 733
+      bf16-tflops: 362
+      tdp-watts: 350
+      mig-supported: false
+      base-hourly-rate-usd: 1.15

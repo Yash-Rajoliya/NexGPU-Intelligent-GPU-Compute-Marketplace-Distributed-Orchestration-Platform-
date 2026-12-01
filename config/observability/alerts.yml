@@ -1,0 +1,37 @@
+alerts:
+  evaluation-interval-seconds: 15
+  default-labels:
+    service: dynamic-gpu-marketplace
+  routes:
+    critical:
+      receiver: pagerduty-critical
+      repeat-interval: 15m
+    warning:
+      receiver: slack-warnings
+      repeat-interval: 2h
+  rules:
+    - name: HighConsumerLag
+      severity: warning
+      metric: kafka_consumergroup_lag
+      threshold: 10000
+      for: 5m
+    - name: SchedulerPlacementFailureRateHigh
+      severity: critical
+      metric: scheduler_placement_failure_ratio
+      threshold: 0.10
+      for: 2m
+    - name: CheckpointUploadFailureSpike
+      severity: warning
+      metric: checkpoint_upload_failures_total
+      threshold: 5
+      for: 5m
+    - name: ProviderHeartbeatStale
+      severity: critical
+      metric: capacity_stale_providers_count
+      threshold: 1
+      for: 3m
+    - name: HttpServerErrorRateHigh
+      severity: critical
+      metric: http_server_5xx_ratio
+      threshold: 0.05
+      for: 2m

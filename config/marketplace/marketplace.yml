@@ -1,0 +1,34 @@
+marketplace:
+  enabled: true
+
+  listings:
+    refresh-interval: 5s
+    stale-after: 30s
+    minimum-listing-duration: 60s
+
+  bids:
+    enabled: true
+    maximum-active-bids-per-tenant: 1000
+    default-ttl: 15m
+    cancellation-enabled: true
+
+  matching:
+    enabled: true
+    algorithm: weighted-score
+    decision-timeout: 750ms
+    require-healthy-gpu: true
+    require-capacity-reservation: true
+
+  settlement:
+    enabled: true
+    currency: USD
+    precision: 8
+    settlement-window: 5m
+
+  tenant-isolation:
+    enabled: true
+
+  safeguards:
+    maximum-price-multiplier: 10.0
+    minimum-provider-trust-level: STANDARD
+    stale-capacity-threshold: 30

@@ -1,0 +1,13 @@
+scheduling-policies:
+  strategies:
+    binpack-topology-aware:
+      description: Pack workloads onto fewest nodes while respecting GPU topology and thermal limits
+      spread-weight: 0.2
+      pack-weight: 0.8
+    spread-high-availability:
+      description: Spread replicas across zones and distinct provider nodes
+      spread-weight: 0.85
+      pack-weight: 0.15
+  gang-scheduling:
+    enabled: true
+    wait-timeout-seconds: 120

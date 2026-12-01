@@ -1,0 +1,25 @@
+network-policies:
+  default-deny-ingress: true
+  default-deny-egress: false
+  tls:
+    minimum-version: TLSv1.3
+    mtls-enabled: true
+  allowed-internal-flows:
+    - from: api-gateway
+      to:
+        - identity-service
+        - workload-service
+        - marketplace-service
+        - capacity-service
+        - billing-service
+      ports: [8080, 9090]
+    - from: scheduler-service
+      to:
+        - capacity-service
+        - checkpoint-service
+      ports: [8080, 9090]
+    - from: workload-service
+      to:
+        - scheduler-service
+        - checkpoint-service
+      ports: [8080, 9090]

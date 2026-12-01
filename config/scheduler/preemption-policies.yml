@@ -1,0 +1,18 @@
+preemption-policies:
+  enabled: true
+  victim-selection-order:
+    - lowest-priority-class
+    - spot-before-on-demand
+    - checkpoint-capable-before-non-checkpoint
+    - newest-started-workload
+  priority-classes:
+    system-critical: 1000
+    interactive-inference: 800
+    on-demand-training: 600
+    batch-training: 400
+    spot-best-effort: 100
+  graceful-preemption:
+    enabled: true
+    signal: SIGTERM
+    timeout-seconds: 45
+    force-kill-after-timeout: true

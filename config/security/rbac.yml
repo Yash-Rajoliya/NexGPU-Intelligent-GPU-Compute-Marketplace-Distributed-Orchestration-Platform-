@@ -1,0 +1,91 @@
+rbac:
+  enabled: true
+
+  roles:
+
+    PLATFORM_ADMIN:
+      description: Full platform administration
+      permissions:
+        - platform:read
+        - platform:write
+        - tenant:read
+        - tenant:write
+        - provider:read
+        - provider:write
+        - workload:read
+        - workload:write
+        - marketplace:read
+        - marketplace:write
+        - billing:read
+        - billing:write
+        - audit:read
+
+    TENANT_ADMIN:
+      description: Tenant administration
+      permissions:
+        - tenant:self:read
+        - tenant:self:write
+        - user:self:read
+        - user:self:write
+        - workload:read
+        - workload:write
+        - marketplace:read
+        - marketplace:write
+        - billing:self:read
+
+    TENANT_USER:
+      description: Standard workload consumer
+      permissions:
+        - workload:self:read
+        - workload:self:write
+        - marketplace:read
+        - bid:self:write
+        - checkpoint:self:read
+        - checkpoint:self:write
+        - billing:self:read
+
+    PROVIDER_ADMIN:
+      description: Provider administration
+      permissions:
+        - provider:self:read
+        - provider:self:write
+        - cluster:self:read
+        - cluster:self:write
+        - gpu:self:read
+        - gpu:self:write
+        - marketplace:self:read
+        - marketplace:self:write
+        - settlement:self:read
+
+    PROVIDER_AGENT:
+      description: Provider infrastructure agent
+      permissions:
+        - provider:self:heartbeat
+        - cluster:self:read
+        - cluster:self:write
+        - gpu:self:read
+        - gpu:self:write
+        - capacity:self:write
+        - telemetry:self:write
+
+    OPERATOR:
+      description: Platform operations
+      permissions:
+        - platform:read
+        - provider:read
+        - cluster:read
+        - gpu:read
+        - workload:read
+        - scheduler:read
+        - marketplace:read
+        - audit:read
+        - metrics:read
+
+  defaults:
+    authenticated: TENANT_USER
+    anonymous: NONE
+
+  enforcement:
+    endpoint: true
+    service: true
+    database: true

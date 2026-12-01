@@ -1,0 +1,17 @@
+migration-policy:
+  enabled: true
+  triggers:
+    - provider-degraded
+    - spot-reclaim-notice
+    - node-drain
+    - price-spike-exceeded
+  execution:
+    strategy: checkpoint-and-reschedule
+    max-concurrent-migrations: 16
+    target-placement-timeout-seconds: 120
+    drain-timeout-seconds: 180
+    fallback-action: pause-and-notify
+  consistency:
+    fence-previous-worker: true
+    require-checkpoint-commit: true
+    max-downtime-target-seconds: 90

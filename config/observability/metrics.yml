@@ -1,0 +1,58 @@
+observability:
+  metrics:
+
+    enabled: true
+
+    exporter:
+      prometheus:
+        enabled: true
+        endpoint: /actuator/prometheus
+
+    collection:
+      interval: 15s
+
+    histogram:
+      enabled: true
+      buckets:
+        - 0.005
+        - 0.01
+        - 0.025
+        - 0.05
+        - 0.1
+        - 0.25
+        - 0.5
+        - 1.0
+        - 2.5
+        - 5.0
+        - 10.0
+
+    cardinality:
+      maximum-label-values: 1000
+
+    business:
+      workload-submissions: true
+      workload-completions: true
+      workload-failures: true
+      gpu-utilization: true
+      gpu-availability: true
+      marketplace-bids: true
+      marketplace-matches: true
+      auction-clearing-time: true
+      checkpoint-success-rate: true
+      checkpoint-recovery-time: true
+      billing-usage: true
+      prediction-error: true
+
+    infrastructure:
+      cpu-utilization: true
+      memory-utilization: true
+      network-throughput: true
+      disk-utilization: true
+      kafka-lag: true
+      database-connections: true
+
+    slo:
+      api-availability: 0.999
+      workload-submission-p95-ms: 500
+      scheduling-decision-p95-ms: 1000
+      marketplace-matching-p95-ms: 750

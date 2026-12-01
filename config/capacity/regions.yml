@@ -1,0 +1,36 @@
+regions:
+  default-region: us-east-1
+  catalog:
+    - id: us-east-1
+      display-name: US East (N. Virginia)
+      geo-zone: north-america
+      zones:
+        - us-east-1a
+        - us-east-1b
+        - us-east-1c
+      latency-tier: tier-1
+      spot-enabled: true
+    - id: us-west-2
+      display-name: US West (Oregon)
+      geo-zone: north-america
+      zones:
+        - us-west-2a
+        - us-west-2b
+      latency-tier: tier-1
+      spot-enabled: true
+    - id: eu-central-1
+      display-name: EU Central (Frankfurt)
+      geo-zone: europe
+      zones:
+        - eu-central-1a
+        - eu-central-1b
+      latency-tier: tier-1
+      spot-enabled: true
+    - id: ap-south-1
+      display-name: Asia Pacific (Mumbai)
+      geo-zone: asia-pacific
+      zones:
+        - ap-south-1a
+        - ap-south-1b
+      latency-tier: tier-2
+      spot-enabled: true

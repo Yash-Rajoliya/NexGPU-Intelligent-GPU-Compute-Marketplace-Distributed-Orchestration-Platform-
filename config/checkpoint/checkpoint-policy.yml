@@ -1,0 +1,18 @@
+checkpoint-policy:
+  default-interval-seconds: 300
+  min-interval-seconds: 30
+  max-interval-seconds: 3600
+  preemption-forced-checkpoint: true
+  preemption-grace-period-seconds: 45
+  retention:
+    keep-last-n: 5
+    max-age-hours: 168
+    keep-final-on-completion: true
+  compression:
+    enabled: true
+    algorithm: zstd
+    level: 3
+  verification:
+    checksum-algorithm: sha256
+    verify-on-write: true
+    verify-before-restore: true

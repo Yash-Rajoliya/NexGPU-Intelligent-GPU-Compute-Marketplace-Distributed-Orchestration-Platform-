@@ -1,0 +1,17 @@
+provider-policies:
+  onboarding:
+    require-attestation: true
+    require-benchmark-suite: true
+    min-uptime-sla-percentage: 99.0
+    max-heartbeat-jitter-ms: 2500
+  health-and-quarantine:
+    max-ecc-double-bit-errors: 0
+    max-gpu-temperature-celsius: 88
+    max-xid-errors-per-hour: 3
+    quarantine-duration-seconds: 900
+    auto-recover-after-healthy-checks: 5
+  capacity-sharing:
+    allow-spot-preemption: true
+    allow-multi-tenant-mig: true
+    min-reserved-headroom-percentage: 10
+    settlement-interval-seconds: 60

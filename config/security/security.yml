@@ -1,0 +1,58 @@
+security:
+  zero-trust:
+    enabled: true
+
+  authentication:
+    jwt:
+      enabled: true
+      issuer: ${JWT_ISSUER}
+      audience: ${JWT_AUDIENCE}
+      clock-skew: 30s
+
+    service:
+      mtls: true
+      certificate-validation: strict
+
+  authorization:
+    model: rbac
+    default-decision: deny
+    cache:
+      enabled: true
+      ttl: 60s
+
+  tenant:
+    isolation:
+      enabled: true
+      validate-request-tenant: true
+      validate-resource-owner: true
+
+  workload:
+    isolation:
+      enabled: true
+      network-policy: strict
+      privileged-containers: false
+      host-network: false
+      host-pid: false
+      host-ipc: false
+
+  provider:
+    trust:
+      required: true
+      minimum-level: STANDARD
+      continuously-evaluated: true
+
+  encryption:
+    in-transit:
+      minimum-tls-version: TLSv1.3
+    at-rest:
+      enabled: true
+
+  secrets:
+    external-secret-manager: true
+    rotation-enabled: true
+    maximum-age: 90d
+
+  rate-limiting:
+    enabled: true
+    default-requests-per-second: 100
+    burst: 200

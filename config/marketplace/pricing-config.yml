@@ -1,0 +1,14 @@
+pricing-config:
+  model: hybrid-utilization-auction
+  smoothing:
+    ema-alpha: 0.25
+    update-interval-seconds: 10
+  bounds:
+    min-price-multiplier: 0.4
+    max-price-multiplier: 4.0
+    spot-discount-factor: 0.7
+    on-demand-premium-factor: 1.15
+  surge-pricing:
+    enabled: true
+    utilization-threshold-percentage: 85.0
+    max-surge-multiplier: 2.5

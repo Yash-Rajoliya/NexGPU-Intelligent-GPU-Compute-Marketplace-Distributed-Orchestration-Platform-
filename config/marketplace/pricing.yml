@@ -1,0 +1,38 @@
+marketplace:
+  pricing:
+
+    currency: USD
+
+    base:
+      unit: gpu-hour
+      minimum-price: 0.01
+      maximum-price: 1000.00
+
+    dynamic:
+      enabled: true
+      algorithm: supply-demand
+
+      supply-weight: 0.45
+      demand-weight: 0.45
+      reliability-weight: 0.10
+
+      update-interval: 30s
+      smoothing-factor: 0.20
+
+      surge:
+        enabled: true
+        threshold: 0.85
+        maximum-multiplier: 5.0
+
+      discount:
+        enabled: true
+        low-utilization-threshold: 0.25
+        maximum-discount: 0.30
+
+    provider:
+      minimum-margin: 0.05
+      maximum-margin: 0.50
+
+    protection:
+      maximum-change-per-update: 0.20
+      circuit-breaker-threshold: 0.50

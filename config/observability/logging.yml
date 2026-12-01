@@ -1,0 +1,51 @@
+observability:
+  logging:
+
+    enabled: true
+
+    format: json
+
+    fields:
+      timestamp: timestamp
+      level: level
+      service: service.name
+      environment: deployment.environment
+      trace-id: trace.id
+      span-id: span.id
+      request-id: request.id
+      tenant-id: tenant.id
+      workload-id: workload.id
+      provider-id: provider.id
+      cluster-id: cluster.id
+
+    levels:
+      root: INFO
+      application: INFO
+      framework: WARN
+
+    sampling:
+      enabled: true
+      default-rate: 1.0
+      production-debug-rate: 0.01
+
+    sensitive-data:
+      redact: true
+      fields:
+        - authorization
+        - cookie
+        - password
+        - secret
+        - apiKey
+        - accessToken
+        - refreshToken
+        - privateKey
+
+    shipping:
+      enabled: true
+      batch-size: 500
+      flush-interval: 5s
+      retry-enabled: true
+
+    audit:
+      enabled: true
+      immutable: true

@@ -1,0 +1,22 @@
+auction-config:
+  default-mechanism: continuous-double-auction
+  supported-mechanisms:
+    - continuous-double-auction
+    - sealed-bid-uniform-price
+    - spot- dutch
+  timing:
+    round-duration-seconds: 30
+    clearing-interval-seconds: 5
+    bid-ttl-seconds: 600
+    min-lease-duration-minutes: 15
+    max-lease-duration-hours: 168
+  bidding:
+    min-bid-increment-usd: 0.01
+    max-active-bids-per-tenant: 250
+    allow-partial-fills: true
+    min-fill-fraction: 0.25
+  anti-sniping:
+    enabled: true
+    extension-window-seconds: 10
+    extension-duration-seconds: 15
+    max-extensions-per-round: 3

@@ -1,0 +1,55 @@
+observability:
+  tracing:
+
+    enabled: true
+
+    propagation:
+      formats:
+        - W3C_TRACE_CONTEXT
+        - W3C_BAGGAGE
+
+    exporter:
+      otlp:
+        enabled: true
+        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4317}
+        protocol: grpc
+
+    sampling:
+      strategy: parent-based
+      root:
+        production: 0.10
+        development: 1.00
+        test: 1.00
+
+    instrumentation:
+      http: true
+      grpc: true
+      kafka: true
+      jdbc: true
+      redis: true
+
+    attributes:
+      include:
+        - service.name
+        - deployment.environment
+        - cloud.region
+        - tenant.id
+        - workload.id
+        - provider.id
+        - cluster.id
+
+      exclude:
+        - authorization
+        - access.token
+        - refresh.token
+        - password
+        - api.key
+
+    span-limits:
+      max-attributes: 128
+      max-events: 128
+      max-links: 64
+
+    propagation-security:
+      reject-untrusted-baggage: true
+      sanitize-user-supplied-attributes: true

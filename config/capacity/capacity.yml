@@ -1,0 +1,45 @@
+capacity:
+  enabled: true
+
+  providers:
+    heartbeat-interval: 10s
+    offline-after: 30s
+    registration-timeout: 30s
+
+  clusters:
+    discovery-interval: 30s
+    health-refresh-interval: 10s
+
+  gpus:
+    telemetry-interval: 10s
+    health-check-interval: 15s
+    stale-after: 30s
+
+  inventory:
+    reservation:
+      enabled: true
+      default-ttl: 10m
+      cleanup-interval: 30s
+
+    accounting:
+      cpu: millicores
+      memory: bytes
+      gpu-memory: bytes
+      storage: bytes
+
+  health:
+    unhealthy-threshold: 3
+    recovery-threshold: 2
+    quarantine-duration: 5m
+
+  utilization:
+    gpu-warning-threshold: 0.80
+    gpu-critical-threshold: 0.95
+    memory-warning-threshold: 0.85
+    temperature-warning-celsius: 80
+    temperature-critical-celsius: 90
+
+  consistency:
+    event-driven: true
+    reconciliation-interval: 60s
+    tolerate-stale-telemetry: false

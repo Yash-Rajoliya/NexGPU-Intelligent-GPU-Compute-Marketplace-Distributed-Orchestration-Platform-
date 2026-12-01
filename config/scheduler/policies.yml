@@ -1,0 +1,12 @@
+scheduler-policies:
+  default-policy: binpack-topology-aware
+  placement:
+    max-scheduling-attempts: 5
+    retry-backoff-ms: 250
+    batch-window-ms: 50
+    max-batch-size: 128
+  constraints:
+    enforce-gpu-vram-minimum: true
+    enforce-region-affinity: true
+    enforce-zone-spread-for-distributed-jobs: true
+    require-nvlink-for-multi-gpu-collective: false
