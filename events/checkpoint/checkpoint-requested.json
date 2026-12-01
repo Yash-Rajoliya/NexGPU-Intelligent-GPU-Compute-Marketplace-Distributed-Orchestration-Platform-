@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/checkpoint/checkpoint-requested.json",
+  "title": "CheckpointRequestedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "checkpoint.requested.v1" },
+    "source": { "type": "string" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checkpoint_id",
+        "workload_id",
+        "tenant_id",
+        "checkpoint_type",
+        "requested_at"
+      ],
+      "properties": {
+        "checkpoint_id": { "type": "string" },
+        "workload_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "placement_id": { "type": "string" },
+        "node_id": { "type": "string" },
+        "sequence_number": { "type": "integer", "minimum": 0 },
+        "checkpoint_type": {
+          "type": "string",
+          "enum": ["PERIODIC", "PREEMPTION", "MIGRATION", "MANUAL"]
+        },
+        "storage_uri": { "type": "string" },
+        "compression_algorithm": { "type": "string" },
+        "idempotency_key": { "type": "string" },
+        "requested_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
