@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/workload/workload-migrated.json",
+  "title": "WorkloadMigratedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "workload.migrated.v1" },
+    "source": { "type": "string", "const": "scheduler-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workload_id",
+        "tenant_id",
+        "source_placement_id",
+        "target_placement_id",
+        "migration_started_at",
+        "migration_completed_at"
+      ],
+      "properties": {
+        "workload_id": { "type": "string" },
+        "tenant_id": { "type": "string" },
+        "source_placement_id": { "type": "string" },
+        "target_placement_id": { "type": "string" },
+        "checkpoint_id": { "type": "string" },
+        "source_provider_id": { "type": "string" },
+        "target_provider_id": { "type": "string" },
+        "source_cluster_id": { "type": "string" },
+        "target_cluster_id": { "type": "string" },
+        "migration_started_at": { "type": "string", "format": "date-time" },
+        "migration_completed_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
