@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/capacity/cluster-registered.json",
+  "title": "ClusterRegisteredEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "capacity.cluster.registered.v1" },
+    "source": { "type": "string", "const": "capacity-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cluster_id",
+        "provider_id",
+        "region",
+        "status",
+        "registered_at"
+      ],
+      "properties": {
+        "cluster_id": { "type": "string" },
+        "provider_id": { "type": "string" },
+        "name": { "type": "string" },
+        "region": { "type": "string" },
+        "availability_zone": { "type": "string" },
+        "status": { "type": "string", "const": "ACTIVE" },
+        "registered_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

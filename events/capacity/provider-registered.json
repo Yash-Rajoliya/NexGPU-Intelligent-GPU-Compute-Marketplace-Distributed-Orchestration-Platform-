@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/capacity/provider-registered.json",
+  "title": "ProviderRegisteredEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specversion", "id", "type", "source", "time", "subject", "data"],
+  "properties": {
+    "specversion": { "type": "string", "const": "1.0" },
+    "id": { "type": "string" },
+    "type": { "type": "string", "const": "capacity.provider.registered.v1" },
+    "source": { "type": "string", "const": "capacity-service" },
+    "time": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "provider_name",
+        "status",
+        "registered_at"
+      ],
+      "properties": {
+        "provider_id": { "type": "string" },
+        "provider_name": { "type": "string" },
+        "status": { "type": "string", "const": "ACTIVE" },
+        "regions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "registered_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.dynamic-gpu-marketplace.local/events/capacity/node-unhealthy.v1.json",
+  "title": "NodeUnhealthyEvent",
+  "description": "Emitted when a cluster node fails health probes, telemetry heartbeats, or GPU diagnostics and becomes unhealthy or degraded.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "source_service",
+    "node_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "const": "capacity.node.unhealthy"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "causation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "idempotency_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "node_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "provider_id",
+        "cluster_id",
+        "node_id",
+        "health_status",
+        "reason_code",
+        "reason_message",
+        "drain_required",
+        "detected_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cluster_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "health_status": {
+          "type": "string",
+          "enum": [
+            "DEGRADED",
+            "UNHEALTHY"
+          ]
+        },
+        "node_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ACTIVE",
+            "DEGRADED",
+            "DRAINING",
+            "OFFLINE",
+            "MAINTENANCE",
+            null
+          ]
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason_message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "affected_gpu_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": []
+        },
+        "active_workload_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "default": []
+        },
+        "drain_required": {
+          "type": "boolean"
+        },
+        "checkpoint_preemption_requested": {
+          "type": "boolean",
+          "default": false
+        },
+        "last_heartbeat_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "detected_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}
