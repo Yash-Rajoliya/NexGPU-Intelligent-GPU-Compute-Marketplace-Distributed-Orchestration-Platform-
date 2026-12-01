@@ -1,0 +1,116 @@
+CREATE TABLE IF NOT EXISTS gpu_types (
+    sku_code VARCHAR(128) PRIMARY KEY,
+    vendor VARCHAR(128) NOT NULL,
+    architecture VARCHAR(128) NOT NULL,
+    model VARCHAR(128) NOT NULL,
+    memory_mib BIGINT NOT NULL CHECK (memory_mib > 0),
+    interconnect VARCHAR(64) NOT NULL,
+    fp8_tflops NUMERIC(12, 2),
+    bf16_tflops NUMERIC(12, 2),
+    tdp_watts INTEGER NOT NULL CHECK (tdp_watts > 0),
+    mig_supported BOOLEAN NOT NULL DEFAULT FALSE,
+    base_hourly_rate_usd NUMERIC(12, 4) NOT NULL CHECK (base_hourly_rate_usd >= 0),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO gpu_types (
+    sku_code,
+    vendor,
+    architecture,
+    model,
+    memory_mib,
+    interconnect,
+    fp8_tflops,
+    bf16_tflops,
+    tdp_watts,
+    mig_supported,
+    base_hourly_rate_usd,
+    metadata
+)
+VALUES
+    (
+        'nvidia-h100-sxm5-80gb',
+        'nvidia',
+        'hopper',
+        'H100-SXM5',
+        81920,
+        'nvlink-4',
+        1979.00,
+        989.00,
+        700,
+        TRUE,
+        3.4000,
+        '{"nvlink_bandwidth_gbps":900,"form_factor":"SXM5"}'::jsonb
+    ),
+    (
+        'nvidia-h100-pcie-80gb',
+        'nvidia',
+        'hopper',
+        'H100-PCIe',
+        81920,
+        'pcie-gen5',
+        1513.00,
+        756.00,
+        350,
+        TRUE,
+        2.8500,
+        '{"pcie_bandwidth_gbps":128,"form_factor":"PCIe"}'::jsonb
+    ),
+    (
+        'nvidia-a100-sxm4-80gb',
+        'nvidia',
+        'ampere',
+        'A100-SXM4',
+        81920,
+        'nvlink-3',
+        NULL,
+        312.00,
+        400,
+        TRUE,
+        1.8500,
+        '{"nvlink_bandwidth_gbps":600,"form_factor":"SXM4"}'::jsonb
+    ),
+    (
+        'nvidia-a100-pcie-40gb',
+        'nvidia',
+        'ampere',
+        'A100-PCIe',
+        40960,
+        'pcie-gen4',
+        NULL,
+        312.00,
+        250,
+        TRUE,
+        1.2500,
+        '{"pcie_bandwidth_gbps":64,"form_factor":"PCIe"}'::jsonb
+    ),
+    (
+        'nvidia-l40s-48gb',
+        'nvidia',
+        'ada-lovelace',
+        'L40S',
+        49152,
+        'pcie-gen4',
+        733.00,
+        362.00,
+        350,
+        FALSE,
+        1.1500,
+        '{"pcie_bandwidth_gbps":64,"form_factor":"PCIe"}'::jsonb
+    )
+ON CONFLICT (sku_code) DO UPDATE
+SET
+    vendor = EXCLUDED.vendor,
+    architecture = EXCLUDED.architecture,
+    model = EXCLUDED.model,
+    memory_mib = EXCLUDED.memory_mib,
+    interconnect = EXCLUDED.interconnect,
+    fp8_tflops = EXCLUDED.fp8_tflops,
+    bf16_tflops = EXCLUDED.bf16_tflops,
+    tdp_watts = EXCLUDED.tdp_watts,
+    mig_supported = EXCLUDED.mig_supported,
+    base_hourly_rate_usd = EXCLUDED.base_hourly_rate_usd,
+    metadata = EXCLUDED.metadata,
+    updated_at = NOW();
