@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: workload-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gpu_marketplace}
+    username: ${DB_USERNAME:gpu_marketplace}
+    password: ${DB_PASSWORD:gpu_marketplace}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+    producer:
+      acks: all
+      enable-idempotence: true
+      retries: 10
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+clients:
+  scheduler:
+    base-url: ${SCHEDULER_SERVICE_URL:http://scheduler-service:8080}
+
+  marketplace:
+    base-url: ${MARKETPLACE_SERVICE_URL:http://marketplace-service:8080}
+
+  capacity:
+    base-url: ${CAPACITY_SERVICE_URL:http://capacity-service:8080}
+
+workload:
+  submission:
+    maximum-gpu-count: ${MAX_WORKLOAD_GPU_COUNT:1024}
+    maximum-runtime-minutes: ${MAX_WORKLOAD_RUNTIME_MINUTES:43200}
+    maximum-name-length: 128
+
+  state-machine:
+    enabled: true
+
+  events:
+    schema-version: "1"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.dgcm.workload: INFO
