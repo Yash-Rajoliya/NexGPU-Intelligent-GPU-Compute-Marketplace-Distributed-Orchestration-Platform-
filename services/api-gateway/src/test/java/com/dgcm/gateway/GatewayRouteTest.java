@@ -119,6 +119,21 @@ class GatewayRouteTest {
         org.assertj.core.api.Assertions.assertThat(recorded.getHeader("X-Correlation-Id")).isEqualTo("corr-123");
     }
 
+    @Test
+    void fallbackEndpointReturns503WithCorrelationIdAndRetryAfter() {
+        webTestClient.get()
+                .uri("/fallback/workload")
+                .header("X-Correlation-Id", "corr-fb-789")
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectHeader().valueEquals("X-Correlation-Id", "corr-fb-789")
+                .expectHeader().valueEquals("Retry-After", "10")
+                .expectBody()
+                .jsonPath("$.error").isEqualTo("SERVICE_UNAVAILABLE")
+                .jsonPath("$.service").isEqualTo("workload")
+                .jsonPath("$.correlationId").isEqualTo("corr-fb-789");
+    }
+
     private String createToken(String subject, String tenantId, List<String> roles) {
         SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
         Date now = new Date();

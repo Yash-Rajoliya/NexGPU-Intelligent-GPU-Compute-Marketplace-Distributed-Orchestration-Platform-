@@ -1,5 +1,7 @@
 package com.dgcm.gateway.config;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -11,15 +13,17 @@ public record RateLimitConfig(
         boolean enabled,
         int defaultCapacity,
         int defaultRefillTokens,
-        Duration defaultRefillPeriod,
+        @NotNull Duration defaultRefillPeriod,
         int burstMultiplier,
-        String keyPrefix
+        @NotBlank String keyPrefix
 ) {
     public RateLimitConfig {
         defaultCapacity = defaultCapacity > 0 ? defaultCapacity : 120;
         defaultRefillTokens = defaultRefillTokens > 0 ? defaultRefillTokens : 120;
-        defaultRefillPeriod = defaultRefillPeriod != null ? defaultRefillPeriod : Duration.ofMinutes(1);
+        defaultRefillPeriod = (defaultRefillPeriod != null && !defaultRefillPeriod.isNegative() && !defaultRefillPeriod.isZero())
+                ? defaultRefillPeriod
+                : Duration.ofMinutes(1);
         burstMultiplier = burstMultiplier >= 1 ? burstMultiplier : 2;
-        keyPrefix = (keyPrefix != null && !keyPrefix.isBlank()) ? keyPrefix : "dgcm:rl:";
+        keyPrefix = (keyPrefix != null && !keyPrefix.isBlank()) ? keyPrefix.trim() : "dgcm:rl:";
     }
 }

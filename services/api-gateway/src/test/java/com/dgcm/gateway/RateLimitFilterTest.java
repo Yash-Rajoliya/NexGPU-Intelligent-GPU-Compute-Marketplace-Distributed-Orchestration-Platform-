@@ -74,6 +74,7 @@ class RateLimitFilterTest {
 
         assertThat(exchange.getResponse().getStatusCode()).isNull();
         assertThat(exchange.getResponse().getHeaders().getFirst("X-RateLimit-Remaining")).isEqualTo("9");
+        assertThat(exchange.getResponse().getHeaders().getFirst("X-RateLimit-Limit")).isEqualTo("10");
     }
 
     @Test
@@ -90,6 +91,21 @@ class RateLimitFilterTest {
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(exchange.getResponse().getHeaders().getFirst("X-RateLimit-Retry-After-Seconds")).isEqualTo("60");
+    }
+
+    @Test
+    void failsOpenWhenRedisErrors() {
+        when(redisTemplate.execute(any(RedisScript.class), any(), any()))
+                .thenReturn(Flux.error(new RuntimeException("Redis unavailable")));
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/workloads").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        exchange.getAttributes().put(AuthenticationFilter.TENANT_ATTR, "tenant-alpha");
+
+        StepVerifier.create(correlationIdFilterOrDirect(exchange))
+                .verifyComplete();
+
+        assertThat(exchange.getResponse().getStatusCode()).isNull();
     }
 
     private Mono<Void> correlationIdFilterOrDirect(MockServerWebExchange exchange) {

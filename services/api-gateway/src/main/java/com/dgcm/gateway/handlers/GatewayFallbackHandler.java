@@ -12,9 +12,19 @@ import org.springframework.web.server.ServerWebExchange;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 public class GatewayFallbackHandler {
+
+    private static final Set<String> KNOWN_SERVICES = Set.of(
+            "identity",
+            "workload",
+            "marketplace",
+            "capacity",
+            "checkpoint",
+            "billing"
+    );
 
     @RequestMapping(
             value = {"/fallback", "/fallback/{service}"},
@@ -25,16 +35,21 @@ public class GatewayFallbackHandler {
             @PathVariable(value = "service", required = false) String service,
             ServerWebExchange exchange
     ) {
-        String targetService = (service != null && !service.isBlank()) ? service : "upstream";
+        String normalized = (service != null && !service.isBlank())
+                ? service.trim().toLowerCase()
+                : "upstream";
+        String targetService = KNOWN_SERVICES.contains(normalized) ? normalized : "upstream";
         String correlationId = exchange.getAttributeOrDefault(CorrelationIdFilter.CORRELATION_ATTR, "");
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header("Retry-After", "10")
                 .body(Map.of(
                         "timestamp", Instant.now().toString(),
                         "status", HttpStatus.SERVICE_UNAVAILABLE.value(),
                         "error", "SERVICE_UNAVAILABLE",
                         "service", targetService,
                         "message", "Upstream service '" + targetService + "' is temporarily unavailable",
+                        "retryAfterSeconds", 10,
                         "correlationId", correlationId
                 ));
     }

@@ -45,18 +45,21 @@ public class TenantResolver {
     }
 
     public boolean isTenantMismatch(JwtValidator.TokenPrincipal principal, String resolvedTenantId) {
-        if (principal == null || principal.tenantId() == null || principal.tenantId().isBlank()) {
+        if (principal == null || resolvedTenantId == null || resolvedTenantId.isBlank()) {
             return false;
         }
         if (principal.roles() != null && principal.roles().contains("PLATFORM_ADMIN")) {
             return false;
+        }
+        if (principal.tenantId() == null || principal.tenantId().isBlank()) {
+            return true;
         }
         return !principal.tenantId().equalsIgnoreCase(resolvedTenantId);
     }
 
     public String resolveRateLimitClientKey(ServerWebExchange exchange, String tenantId) {
         if (tenantId != null && !tenantId.isBlank()) {
-            return "tenant:" + tenantId;
+            return "tenant:" + tenantId.trim();
         }
         String forwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
         if (forwardedFor != null && !forwardedFor.isBlank()) {
@@ -67,6 +70,6 @@ public class TenantResolver {
             return "ip:" + remoteAddress.getAddress().getHostAddress();
         }
         String auth = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        return auth != null ? "tok:" + Integer.toHexString(auth.hashCode()) : "anon";
+        return auth != null && !auth.isBlank() ? "tok:" + Integer.toHexString(auth.hashCode()) : "anon";
     }
 }

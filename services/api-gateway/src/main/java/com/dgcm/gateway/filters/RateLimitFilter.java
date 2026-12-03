@@ -2,6 +2,8 @@ package com.dgcm.gateway.filters;
 
 import com.dgcm.gateway.config.RateLimitConfig;
 import com.dgcm.gateway.security.TenantResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -20,6 +22,8 @@ import java.util.List;
 
 @Component
 public class RateLimitFilter implements GlobalFilter, Ordered {
+
+    private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
     private static final String TOKEN_BUCKET_LUA = """
             local key = KEYS[1]
@@ -87,8 +91,8 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         String routeBucket = resolveRouteBucket(path);
         String redisKey = rateLimitConfig.keyPrefix() + clientKey + ":" + routeBucket;
 
-        int capacity = rateLimitConfig.defaultCapacity() * rateLimitConfig.burstMultiplier();
-        int refillTokens = rateLimitConfig.defaultRefillTokens();
+        int capacity = Math.max(1, rateLimitConfig.defaultCapacity() * rateLimitConfig.burstMultiplier());
+        int refillTokens = Math.max(1, rateLimitConfig.defaultRefillTokens());
         long windowSeconds = Math.max(1L, rateLimitConfig.defaultRefillPeriod().toSeconds());
         long nowSeconds = Instant.now().getEpochSecond();
 
@@ -105,16 +109,23 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
                 .next()
                 .flatMap(result -> {
                     long allowed = result != null && !result.isEmpty()
-                            ? Long.parseLong(result.get(0).toString())
+                            ? parseLongSafe(result.get(0), 1L)
                             : 1L;
                     long remaining = result != null && result.size() > 1
-                            ? Math.max(0L, Long.parseLong(result.get(1).toString()))
+                            ? Math.max(0L, parseLongSafe(result.get(1), 0L))
                             : 0L;
 
-                    exchange.getResponse().getHeaders().set("X-RateLimit-Remaining", String.valueOf(remaining));
+                    if (!exchange.getResponse().isCommitted()) {
+                        exchange.getResponse().getHeaders().set("X-RateLimit-Limit", String.valueOf(capacity));
+                        exchange.getResponse().getHeaders().set("X-RateLimit-Remaining", String.valueOf(remaining));
+                    }
 
                     if (allowed == 1L) {
                         return chain.filter(exchange);
+                    }
+
+                    if (exchange.getResponse().isCommitted()) {
+                        return Mono.empty();
                     }
 
                     exchange.getResponse().getHeaders().set("X-RateLimit-Retry-After-Seconds", String.valueOf(windowSeconds));
@@ -130,7 +141,12 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
                     var buffer = exchange.getResponse().bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
                     return exchange.getResponse().writeWith(Mono.just(buffer));
                 })
-                .onErrorResume(ex -> chain.filter(exchange));
+                .onErrorResume(ex -> {
+                    String correlationId = exchange.getAttributeOrDefault(CorrelationIdFilter.CORRELATION_ATTR, "");
+                    log.warn("rate_limit_redis_fallback key={} correlation_id={} reason={}",
+                            redisKey, correlationId, ex.getMessage());
+                    return chain.filter(exchange);
+                });
     }
 
     @Override
@@ -138,10 +154,24 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         return Ordered.HIGHEST_PRECEDENCE + 20;
     }
 
+    private long parseLongSafe(Object raw, long fallback) {
+        if (raw == null) {
+            return fallback;
+        }
+        try {
+            return Long.parseLong(raw.toString());
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
     private String resolveRouteBucket(String path) {
+        if (path == null || path.isBlank()) {
+            return "default";
+        }
         String[] parts = path.split("/");
-        if (parts.length >= 4 && "api".equals(parts[1])) {
-            return parts[3];
+        if (parts.length >= 4 && "api".equals(parts[1]) && !parts[3].isBlank()) {
+            return parts[3].trim().toLowerCase();
         }
         return "default";
     }

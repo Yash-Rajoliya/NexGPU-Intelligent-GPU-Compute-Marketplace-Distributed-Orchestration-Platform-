@@ -43,11 +43,11 @@ class AuthenticationFilterTest {
                 SECRET,
                 "dgcm-identity-service",
                 "dgcm-api",
-                30L,
+                0L,
                 "X-Tenant-Id",
                 "X-User-Id",
                 "X-Roles",
-                List.of("/actuator/health", "/api/v1/auth/login")
+                List.of("/actuator/health", "/api/v1/auth/login", "/fallback", "/fallback/**")
         );
         jwtValidator = new JwtValidator(securityConfig);
         tenantResolver = new TenantResolver(securityConfig);
@@ -66,6 +66,24 @@ class AuthenticationFilterTest {
                 .verifyComplete();
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).contains("unauthorized");
+    }
+
+    @Test
+    void rejectsExpiredTokenWithTokenExpiredError() {
+        String tenantId = "11111111-1111-4111-8111-111111111101";
+        String expiredToken = mintExpiredToken("user-expired", tenantId, List.of("MEMBER"));
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/workloads")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken)
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        StepVerifier.create(authenticationFilter.filter(exchange, ex -> Mono.empty()))
+                .verifyComplete();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).contains("token_expired");
     }
 
     @Test
@@ -93,6 +111,8 @@ class AuthenticationFilterTest {
 
         MockServerHttpRequest request = MockServerHttpRequest.get("/api/v1/workloads")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header("X-Tenant-Id", "spoofed-tenant")
+                .header("X-User-Id", "spoofed-user")
                 .build();
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
         AtomicReference<String> forwardedTenant = new AtomicReference<>();
@@ -122,6 +142,21 @@ class AuthenticationFilterTest {
                 .claim("roles", roles)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + Duration.ofMinutes(15).toMillis()))
+                .signWith(key)
+                .compact();
+    }
+
+    private String mintExpiredToken(String sub, String tenantId, List<String> roles) {
+        SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(sub)
+                .issuer("dgcm-identity-service")
+                .audience().add("dgcm-api").and()
+                .claim("tenant_id", tenantId)
+                .claim("roles", roles)
+                .issuedAt(new Date(now.getTime() - Duration.ofHours(2).toMillis()))
+                .expiration(new Date(now.getTime() - Duration.ofMinutes(5).toMillis()))
                 .signWith(key)
                 .compact();
     }

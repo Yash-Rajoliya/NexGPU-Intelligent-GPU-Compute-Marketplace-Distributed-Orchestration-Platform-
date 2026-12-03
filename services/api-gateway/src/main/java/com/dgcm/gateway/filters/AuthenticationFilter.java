@@ -56,17 +56,18 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         try {
             principal = jwtValidator.validateAndParse(authHeader);
         } catch (JwtValidator.InvalidTokenException ex) {
-            return unauthorized(exchange, ex.getMessage());
+            String errorCode = ex.isExpired() ? "TOKEN_EXPIRED" : "UNAUTHORIZED";
+            return unauthorized(exchange, errorCode, ex.getMessage());
         }
 
         Optional<String> tenantOpt = tenantResolver.resolveTenantId(exchange, principal);
         if (tenantOpt.isEmpty() || !tenantResolver.isValidTenantIdentifier(tenantOpt.get())) {
-            return unauthorized(exchange, "Missing or invalid tenant identifier");
+            return unauthorized(exchange, "INVALID_TENANT", "Missing or invalid tenant identifier");
         }
 
         String tenantId = tenantOpt.get();
         if (tenantResolver.isTenantMismatch(principal, tenantId)) {
-            return forbidden(exchange, "Token tenant does not match requested tenant context");
+            return forbidden(exchange, "TENANT_MISMATCH", "Token tenant does not match requested tenant context");
         }
 
         exchange.getAttributes().put(PRINCIPAL_ATTR, principal);
@@ -75,6 +76,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         String rolesCsv = principal.roles() != null ? String.join(",", principal.roles()) : "";
         ServerHttpRequest mutated = exchange.getRequest().mutate()
                 .headers(headers -> {
+                    headers.remove(securityConfig.tenantHeaderName());
+                    headers.remove(securityConfig.userHeaderName());
+                    headers.remove(securityConfig.rolesHeaderName());
                     headers.set(securityConfig.tenantHeaderName(), tenantId);
                     if (principal.subject() != null) {
                         headers.set(securityConfig.userHeaderName(), principal.subject());
@@ -96,12 +100,16 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 .anyMatch(pattern -> pathMatcher.match(pattern, path));
     }
 
-    private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
-        return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", message);
+    private Mono<Void> unauthorized(ServerWebExchange exchange, String code, String message) {
+        exchange.getResponse().getHeaders().set(
+                HttpHeaders.WWW_AUTHENTICATE,
+                "Bearer realm=\"dgcm-api\", error=\"" + code.toLowerCase() + "\""
+        );
+        return writeErrorResponse(exchange, HttpStatus.UNAUTHORIZED, code, message);
     }
 
-    private Mono<Void> forbidden(ServerWebExchange exchange, String message) {
-        return writeErrorResponse(exchange, HttpStatus.FORBIDDEN, "FORBIDDEN", message);
+    private Mono<Void> forbidden(ServerWebExchange exchange, String code, String message) {
+        return writeErrorResponse(exchange, HttpStatus.FORBIDDEN, code, message);
     }
 
     private Mono<Void> writeErrorResponse(
@@ -111,6 +119,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             String message
     ) {
         var response = exchange.getResponse();
+        if (response.isCommitted()) {
+            return Mono.empty();
+        }
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         String correlationId = exchange.getAttributeOrDefault(CorrelationIdFilter.CORRELATION_ATTR, "");

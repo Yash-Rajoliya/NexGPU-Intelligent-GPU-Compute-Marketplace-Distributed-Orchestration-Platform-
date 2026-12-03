@@ -23,15 +23,15 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
 
-        String correlationId = firstNonBlank(
+        String correlationId = sanitizeId(firstNonBlank(
                 request.getHeaders().getFirst(CORRELATION_ID_HEADER),
                 request.getHeaders().getFirst(REQUEST_ID_HEADER),
                 UUID.randomUUID().toString()
-        );
-        String requestId = firstNonBlank(
+        ));
+        String requestId = sanitizeId(firstNonBlank(
                 request.getHeaders().getFirst(REQUEST_ID_HEADER),
                 UUID.randomUUID().toString()
-        );
+        ));
 
         exchange.getAttributes().put(CORRELATION_ATTR, correlationId);
         exchange.getAttributes().put(REQUEST_ATTR, requestId);
@@ -62,6 +62,14 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
     @Override
     public int getOrder() {
         return Ordered.HIGHEST_PRECEDENCE;
+    }
+
+    private String sanitizeId(String value) {
+        if (value == null || value.isBlank()) {
+            return UUID.randomUUID().toString();
+        }
+        String trimmed = value.trim().replaceAll("[\\r\\n]", "");
+        return trimmed.length() > 128 ? trimmed.substring(0, 128) : trimmed;
     }
 
     private String firstNonBlank(String a, String b, String fallback) {
