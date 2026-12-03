@@ -1,9 +1,20 @@
 package com.dgcm.workload.domain;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
 import java.time.Instant;
 import java.util.UUID;
-
-import jakarta.persistence.*;
 
 @Entity
 @Table(
@@ -73,7 +84,7 @@ public class Workload {
     @Column(name = "checkpoint_enabled", nullable = false)
     private boolean checkpointEnabled;
 
-    @Column(name = "submitted_at", nullable = false)
+    @Column(name = "submitted_at", nullable = false, updatable = false)
     private Instant submittedAt;
 
     @Column(name = "started_at")
@@ -94,6 +105,33 @@ public class Workload {
         if (submittedAt == null) {
             submittedAt = Instant.now();
         }
+        if (status == null) {
+            status = WorkloadStatus.SUBMITTED;
+        }
+        if (priority == null) {
+            priority = WorkloadPriority.NORMAL;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        if (status != null && status.isTerminal() && completedAt == null) {
+            completedAt = Instant.now();
+        }
+    }
+
+    public boolean canTransitionTo(WorkloadStatus target) {
+        if (target == null || this.status == null) {
+            return false;
+        }
+        if (this.status == target) {
+            return true;
+        }
+        return this.status.canTransitionTo(target);
+    }
+
+    public boolean isTerminal() {
+        return status != null && status.isTerminal();
     }
 
     public UUID getId() {
@@ -180,6 +218,10 @@ public class Workload {
         return version;
     }
 
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
     public void setTenantId(UUID tenantId) {
         this.tenantId = tenantId;
     }
@@ -250,5 +292,82 @@ public class Workload {
 
     public void setFailureReason(String failureReason) {
         this.failureReason = failureReason;
+    }
+}
+```[cite: 24]
+
+`services/workload-service/src/main/java/com/dgcm/workload/domain/WorkloadSpec.java`
+
+```java
+package com.dgcm.workload.domain;
+
+import com.dgcm.workload.api.model.WorkloadSubmitRequest;
+import com.dgcm.workload.exception.InvalidWorkloadException;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+public record WorkloadSpec(
+        String name,
+        String containerImage,
+        List<String> command,
+        List<String> args,
+        Map<String, String> environment,
+        WorkloadPriority priority,
+        int gpuCount,
+        long gpuMemoryMb,
+        int cpuMillicores,
+        long memoryMb,
+        long storageMb,
+        Instant deadline,
+        Integer maxRuntimeMinutes,
+        boolean preemptible,
+        boolean checkpointEnabled
+) {
+    public static WorkloadSpec fromRequest(WorkloadSubmitRequest request) {
+        if (request == null) {
+            throw new InvalidWorkloadException("Workload submit request must not be null");
+        }
+        return new WorkloadSpec(
+                request.name() != null ? request.name().trim() : null,
+                request.containerImage() != null ? request.containerImage().trim() : null,
+                request.command() != null ? List.copyOf(request.command()) : List.of(),
+                request.args() != null ? List.copyOf(request.args()) : List.of(),
+                request.environment() != null ? Map.copyOf(request.environment()) : Map.of(),
+                request.priority() != null ? request.priority() : WorkloadPriority.NORMAL,
+                request.gpuCount(),
+                request.gpuMemoryMb(),
+                request.cpuMillicores(),
+                request.memoryMb(),
+                request.storageMb(),
+                request.deadline(),
+                request.maxRuntimeMinutes(),
+                request.preemptible(),
+                request.checkpointEnabled()
+        );
+    }
+
+    public void validateBasicStructure() {
+        if (name == null || name.isBlank()) {
+            throw new InvalidWorkloadException("Workload name must not be blank");
+        }
+        if (name.length() > 128 || !name.matches("^[a-zA-Z0-9._-]+$")) {
+            throw new InvalidWorkloadException(
+                    "Workload name must be 1-128 chars containing only letters, digits, '.', '_', or '-'"
+            );
+        }
+        if (containerImage == null || containerImage.isBlank()) {
+            throw new InvalidWorkloadException("Container image must not be blank");
+        }
+        if (containerImage.length() > 512) {
+            throw new InvalidWorkloadException("Container image exceeds maximum length of 512 characters");
+        }
+        if (deadline != null && !deadline.isAfter(Instant.now())) {
+            throw new InvalidWorkloadException("Workload deadline must be in the future");
+        }
+        if (maxRuntimeMinutes != null && maxRuntimeMinutes <= 0) {
+            throw new InvalidWorkloadException("maxRuntimeMinutes must be greater than 0");
+        }
     }
 }
