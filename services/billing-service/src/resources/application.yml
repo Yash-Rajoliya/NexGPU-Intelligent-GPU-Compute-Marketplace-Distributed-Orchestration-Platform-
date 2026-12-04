@@ -1,0 +1,35 @@
+server:
+  port: ${SERVER_PORT:8087}
+
+spring:
+  application:
+    name: dgcm-billing-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dgcm}
+    username: ${SPRING_DATASOURCE_USERNAME:dgcm}
+    password: ${SPRING_DATASOURCE_PASSWORD:dgcm}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: billing
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+dgcm:
+  kafka:
+    topics:
+      billing-events: ${KAFKA_TOPIC_BILLING_EVENTS:dgcm.billing.events}
