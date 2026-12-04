@@ -1,0 +1,13 @@
+server:
+  host: 0.0.0.0
+  port: 8088
+  log_level: INFO
+
+prediction:
+  default_gpu_model: H100-SXM5
+  default_confidence_level: 0.90
+  memory_safety_headroom: 1.15
+  model_versions:
+    gpu-memory: v1.0.0
+    job-duration: v1.0.0
+    gpu-failure: v1.0.0
