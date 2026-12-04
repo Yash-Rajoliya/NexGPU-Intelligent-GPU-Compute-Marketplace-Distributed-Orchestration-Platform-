@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -47,21 +48,37 @@ public class AuctionEngine {
             BigDecimal fallbackPrice,
             Instant now
     ) {
-        if (bids != null) {
-            for (Bid bid : bids) {
-                bidValidator.validateBid(bid, reservePrice, null);
-            }
+        Instant effectiveNow = now != null ? now : Instant.now();
+
+        if (window != null && !window.isClosedAt(effectiveNow) && !"RUNNING".equalsIgnoreCase(window.status())) {
+            throw new IllegalStateException(
+                    "Cannot clear auction " + window.auctionId() + " in status " + window.status()
+            );
         }
 
-        int totalSupply = asks == null ? 0 : asks.stream().mapToInt(Ask::remainingGpuCount).sum();
+        List<Bid> activeBids = bids == null ? List.of() : bids.stream()
+                .filter(Objects::nonNull)
+                .filter(b -> !"CANCELLED".equalsIgnoreCase(b.getStatus()))
+                .filter(b -> !b.isExpiredAt(effectiveNow))
+                .toList();
+
+        for (Bid bid : activeBids) {
+            bidValidator.validateBid(bid, reservePrice, effectiveNow);
+        }
+
+        int totalSupply = asks == null ? 0 : asks.stream()
+                .filter(Objects::nonNull)
+                .mapToInt(Ask::remainingGpuCount)
+                .sum();
+
         BigDecimal clearingPrice = clearingPriceCalculator.calculateUniformClearingPrice(
-                bids,
+                activeBids,
                 asks,
                 totalSupply,
                 fallbackPrice
         );
 
-        List<BidMatcher.MatchResult> rawMatches = bidMatcher.matchBidsToAsks(bids, asks);
+        List<BidMatcher.MatchResult> rawMatches = bidMatcher.matchBidsToAsks(activeBids, asks, effectiveNow);
         List<BidMatcher.MatchResult> uniformMatches = rawMatches.stream()
                 .map(m -> new BidMatcher.MatchResult(
                         m.bidId(),
@@ -81,14 +98,14 @@ public class AuctionEngine {
                 ));
 
         return new AuctionClearingResult(
-                window != null ? window.auctionId() : UUID.randomUUID(),
+                window != null && window.auctionId() != null ? window.auctionId() : UUID.randomUUID(),
                 window != null ? window.gpuModel() : "unknown",
                 window != null ? window.regionCode() : null,
                 clearingPrice,
                 clearedGpus,
                 gpusByBid.size(),
                 uniformMatches,
-                now != null ? now : Instant.now()
+                effectiveNow
         );
     }
 }

@@ -3,6 +3,7 @@ package com.dgcm.marketplace.application;
 import com.dgcm.marketplace.domain.Reservation;
 import com.dgcm.marketplace.events.BidEventPublisher;
 import com.dgcm.marketplace.repository.ReservationRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,8 @@ import java.util.UUID;
 
 @Service
 public class ReservationService {
+
+    private static final List<String> ACTIVE_STATUSES = List.of("RESERVED", "ACTIVE");
 
     private final ReservationRepository reservationRepository;
     private final BidEventPublisher bidEventPublisher;
@@ -44,10 +47,29 @@ public class ReservationService {
         Objects.requireNonNull(tenantId, "tenantId is required");
         Objects.requireNonNull(providerId, "providerId is required");
 
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            var existing = reservationRepository.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey.trim());
-            if (existing.isPresent()) {
-                return existing.get();
+        String normalizedKey = (idempotencyKey != null && !idempotencyKey.isBlank()) ? idempotencyKey.trim() : null;
+        if (normalizedKey != null) {
+            var byKey = reservationRepository.findByTenantIdAndIdempotencyKey(tenantId, normalizedKey);
+            if (byKey.isPresent()) {
+                return byKey.get();
+            }
+        }
+
+        if (workloadId != null) {
+            var existingForWorkload = reservationRepository.findByWorkloadIdAndStatusIn(workloadId, ACTIVE_STATUSES);
+            for (Reservation existing : existingForWorkload) {
+                if (tenantId.equals(existing.getTenantId())
+                        && providerId.equals(existing.getProviderId())
+                        && Objects.equals(bidId, existing.getBidId())) {
+                    return existing;
+                }
+            }
+        }
+
+        if (bidId != null) {
+            var existingForBid = reservationRepository.findByBidIdAndProviderIdAndStatusIn(bidId, providerId, ACTIVE_STATUSES);
+            if (existingForBid.isPresent()) {
+                return existingForBid.get();
             }
         }
 
@@ -62,15 +84,27 @@ public class ReservationService {
         reservation.setAgreedPricePerGpuHour(agreedPricePerGpuHour != null ? agreedPricePerGpuHour : BigDecimal.ZERO);
         reservation.setCurrency(currency != null && !currency.isBlank() ? currency.trim().toUpperCase() : "USD");
         reservation.setStatus("RESERVED");
-        reservation.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey.trim() : null);
+        reservation.setIdempotencyKey(normalizedKey);
         reservation.setReservedAt(Instant.now());
         reservation.setExpiresAt(expiresAt);
 
-        Reservation saved = reservationRepository.save(reservation);
-        if (bidEventPublisher != null) {
-            bidEventPublisher.publishReservationCreated(saved);
+        try {
+            Reservation saved = reservationRepository.save(reservation);
+            if (bidEventPublisher != null) {
+                bidEventPublisher.publishReservationCreated(saved);
+            }
+            return saved;
+        } catch (DataIntegrityViolationException ex) {
+            if (normalizedKey != null) {
+                return reservationRepository.findByTenantIdAndIdempotencyKey(tenantId, normalizedKey)
+                        .orElseThrow(() -> ex);
+            }
+            if (bidId != null) {
+                return reservationRepository.findByBidIdAndProviderIdAndStatusIn(bidId, providerId, ACTIVE_STATUSES)
+                        .orElseThrow(() -> ex);
+            }
+            throw ex;
         }
-        return saved;
     }
 
     @Transactional(readOnly = true)

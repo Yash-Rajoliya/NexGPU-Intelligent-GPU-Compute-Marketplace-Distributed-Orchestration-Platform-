@@ -9,9 +9,11 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -19,7 +21,8 @@ import java.util.UUID;
     name = "bids",
     indexes = {
         @Index(name = "idx_bids_tenant_status", columnList = "tenant_id, status"),
-        @Index(name = "idx_bids_model_price", columnList = "gpu_model, maximum_price_per_gpu_hour")
+        @Index(name = "idx_bids_model_price", columnList = "gpu_model, maximum_price_per_gpu_hour"),
+        @Index(name = "idx_bids_tenant_idempotency", columnList = "tenant_id, idempotency_key")
     }
 )
 public class Bid {
@@ -76,11 +79,21 @@ public class Bid {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
         if (createdAt == null) {
             createdAt = now;
+        }
+        if (filledGpuCount < 0) {
+            filledGpuCount = 0;
+        }
+        if (currency == null || currency.isBlank()) {
+            currency = "USD";
         }
         updatedAt = now;
     }
@@ -92,6 +105,29 @@ public class Bid {
 
     public int remainingGpuCount() {
         return Math.max(0, gpuCount - filledGpuCount);
+    }
+
+    public boolean isExpiredAt(Instant referenceTime) {
+        Instant checkTime = referenceTime != null ? referenceTime : Instant.now();
+        return expiresAt != null && !expiresAt.isAfter(checkTime);
+    }
+
+    public void applyFill(int additionalGpus) {
+        if (additionalGpus <= 0) {
+            throw new IllegalArgumentException("additionalGpus must be positive");
+        }
+        int nextFilled = this.filledGpuCount + additionalGpus;
+        if (nextFilled > this.gpuCount) {
+            throw new IllegalStateException(
+                    "Cannot fill " + additionalGpus + " GPUs; remaining=" + remainingGpuCount()
+            );
+        }
+        this.filledGpuCount = nextFilled;
+        if (this.filledGpuCount == this.gpuCount) {
+            this.status = "FILLED";
+        } else if (this.filledGpuCount > 0 && "ACTIVE".equalsIgnoreCase(this.status)) {
+            this.status = "PARTIALLY_FILLED";
+        }
     }
 
     public UUID getId() {
@@ -162,6 +198,10 @@ public class Bid {
         return updatedAt;
     }
 
+    public long getVersion() {
+        return version;
+    }
+
     public void setId(UUID id) {
         this.id = id;
     }
@@ -220,5 +260,9 @@ public class Bid {
 
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = Objects.requireNonNullElse(createdAt, Instant.now());
     }
 }

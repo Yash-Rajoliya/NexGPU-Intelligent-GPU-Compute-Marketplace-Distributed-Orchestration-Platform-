@@ -9,6 +9,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,7 +20,9 @@ import java.util.UUID;
     name = "reservations",
     indexes = {
         @Index(name = "idx_reservations_tenant_status", columnList = "tenant_id, status"),
-        @Index(name = "idx_reservations_provider_status", columnList = "provider_id, status")
+        @Index(name = "idx_reservations_provider_status", columnList = "provider_id, status"),
+        @Index(name = "idx_reservations_workload_status", columnList = "workload_id, status"),
+        @Index(name = "idx_reservations_tenant_idempotency", columnList = "tenant_id, idempotency_key")
     }
 )
 public class Reservation {
@@ -76,6 +79,10 @@ public class Reservation {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
@@ -85,12 +92,19 @@ public class Reservation {
         if (createdAt == null) {
             createdAt = now;
         }
+        if (currency == null || currency.isBlank()) {
+            currency = "USD";
+        }
         updatedAt = now;
     }
 
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public boolean isActiveReservation() {
+        return "RESERVED".equalsIgnoreCase(status) || "ACTIVE".equalsIgnoreCase(status);
     }
 
     public UUID getId() {
@@ -159,6 +173,10 @@ public class Reservation {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public void setId(UUID id) {

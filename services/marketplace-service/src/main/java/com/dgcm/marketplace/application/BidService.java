@@ -4,6 +4,8 @@ import com.dgcm.marketplace.auction.BidValidator;
 import com.dgcm.marketplace.domain.Bid;
 import com.dgcm.marketplace.events.BidEventPublisher;
 import com.dgcm.marketplace.repository.BidRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +15,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class BidService {
@@ -20,6 +24,7 @@ public class BidService {
     private final BidRepository bidRepository;
     private final BidValidator bidValidator;
     private final BidEventPublisher bidEventPublisher;
+    private final ConcurrentHashMap<String, ReentrantLock> bidLocks = new ConcurrentHashMap<>();
 
     public BidService(
             BidRepository bidRepository,
@@ -47,8 +52,9 @@ public class BidService {
     ) {
         Objects.requireNonNull(tenantId, "tenantId is required");
 
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            var existing = bidRepository.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey.trim());
+        String normalizedKey = (idempotencyKey != null && !idempotencyKey.isBlank()) ? idempotencyKey.trim() : null;
+        if (normalizedKey != null) {
+            var existing = bidRepository.findByTenantIdAndIdempotencyKey(tenantId, normalizedKey);
             if (existing.isPresent()) {
                 return existing.get();
             }
@@ -66,16 +72,48 @@ public class BidService {
         bid.setCurrency(currency != null && !currency.isBlank() ? currency.trim().toUpperCase() : "USD");
         bid.setAllowPartialFill(allowPartialFill);
         bid.setStatus("ACTIVE");
-        bid.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey.trim() : null);
+        bid.setIdempotencyKey(normalizedKey);
         bid.setExpiresAt(expiresAt);
 
         bidValidator.validateBid(bid, BigDecimal.ZERO, Instant.now());
 
-        Bid saved = bidRepository.save(bid);
-        if (bidEventPublisher != null) {
-            bidEventPublisher.publishBidSubmitted(saved);
+        try {
+            Bid saved = bidRepository.save(bid);
+            if (bidEventPublisher != null) {
+                bidEventPublisher.publishBidSubmitted(saved);
+            }
+            return saved;
+        } catch (DataIntegrityViolationException ex) {
+            if (normalizedKey != null) {
+                return bidRepository.findByTenantIdAndIdempotencyKey(tenantId, normalizedKey)
+                        .orElseThrow(() -> ex);
+            }
+            throw ex;
         }
-        return saved;
+    }
+
+    @Transactional
+    public Bid recordFill(UUID bidId, UUID tenantId, int matchedGpus) {
+        Objects.requireNonNull(bidId, "bidId is required");
+        Objects.requireNonNull(tenantId, "tenantId is required");
+
+        ReentrantLock lock = bidLocks.computeIfAbsent(bidId.toString(), k -> new ReentrantLock());
+        lock.lock();
+        try {
+            Bid bid = getBid(bidId, tenantId);
+            if ("CANCELLED".equalsIgnoreCase(bid.getStatus())) {
+                throw new IllegalStateException("Cannot apply fill to cancelled bid: " + bidId);
+            }
+            bid.applyFill(matchedGpus);
+            return bidRepository.save(bid);
+        } catch (ObjectOptimisticLockingFailureException ex) {
+            throw new IllegalStateException("Concurrent bid update conflict for bidId=" + bidId + "; retry", ex);
+        } finally {
+            lock.unlock();
+            if (!lock.hasQueuedThreads()) {
+                bidLocks.remove(bidId.toString(), lock);
+            }
+        }
     }
 
     @Transactional(readOnly = true)
@@ -91,11 +129,22 @@ public class BidService {
 
     @Transactional
     public Bid cancelBid(UUID bidId, UUID tenantId) {
-        Bid bid = getBid(bidId, tenantId);
-        if (!"FILLED".equalsIgnoreCase(bid.getStatus()) && !"CANCELLED".equalsIgnoreCase(bid.getStatus())) {
-            bid.setStatus("CANCELLED");
-            return bidRepository.save(bid);
+        ReentrantLock lock = bidLocks.computeIfAbsent(bidId.toString(), k -> new ReentrantLock());
+        lock.lock();
+        try {
+            Bid bid = getBid(bidId, tenantId);
+            if (!"FILLED".equalsIgnoreCase(bid.getStatus()) && !"CANCELLED".equalsIgnoreCase(bid.getStatus())) {
+                bid.setStatus("CANCELLED");
+                return bidRepository.save(bid);
+            }
+            return bid;
+        } catch (ObjectOptimisticLockingFailureException ex) {
+            throw new IllegalStateException("Concurrent bid cancellation conflict for bidId=" + bidId + "; retry", ex);
+        } finally {
+            lock.unlock();
+            if (!lock.hasQueuedThreads()) {
+                bidLocks.remove(bidId.toString(), lock);
+            }
         }
-        return bid;
     }
 }

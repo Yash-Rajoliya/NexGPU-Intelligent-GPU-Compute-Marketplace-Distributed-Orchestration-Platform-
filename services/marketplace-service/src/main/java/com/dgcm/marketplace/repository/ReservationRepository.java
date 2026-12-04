@@ -16,6 +16,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
 
     Optional<Reservation> findByTenantIdAndIdempotencyKey(UUID tenantId, String idempotencyKey);
 
+    Optional<Reservation> findByBidIdAndProviderIdAndStatusIn(UUID bidId, UUID providerId, Collection<String> statuses);
+
     List<Reservation> findByTenantIdOrderByReservedAtDesc(UUID tenantId);
 
     List<Reservation> findByWorkloadIdAndStatusIn(UUID workloadId, Collection<String> statuses);

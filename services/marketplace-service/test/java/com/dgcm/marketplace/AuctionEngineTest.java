@@ -40,12 +40,12 @@ class AuctionEngineTest {
                 "SPOT",
                 "CONTINUOUS_DOUBLE_AUCTION",
                 now.minusSeconds(30),
-                now.plusSeconds(30),
-                "RUNNING"
+                now,
+                "CLEARING"
         );
 
-        Bid highBid = bid(UUID.randomUUID(), 4, "4.50", now.minusSeconds(10));
-        Bid lowBid = bid(UUID.randomUUID(), 4, "2.80", now.minusSeconds(5));
+        Bid highBid = bid(UUID.randomUUID(), 4, "4.50", now.minusSeconds(10), null);
+        Bid lowBid = bid(UUID.randomUUID(), 4, "2.80", now.minusSeconds(5), null);
         Ask ask = new Ask(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -73,7 +73,50 @@ class AuctionEngineTest {
         assertEquals(0, result.clearingPricePerGpuHour().compareTo(new BigDecimal("2.80")));
     }
 
-    private Bid bid(UUID tenantId, int count, String maxPrice, Instant createdAt) {
+    @Test
+    void filtersOutExpiredBidsDuringClearing() {
+        Instant now = Instant.now();
+        MarketWindow window = new MarketWindow(
+                UUID.randomUUID(),
+                "H100-SXM5",
+                "us-east-1",
+                "SPOT",
+                "CONTINUOUS_DOUBLE_AUCTION",
+                now.minusSeconds(30),
+                now,
+                "CLEARING"
+        );
+
+        Bid expiredBid = bid(UUID.randomUUID(), 4, "6.00", now.minusSeconds(20), now.minusSeconds(1));
+        Bid validBid = bid(UUID.randomUUID(), 2, "3.50", now.minusSeconds(10), now.plusSeconds(60));
+        Ask ask = new Ask(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "us-east-1",
+                "H100-SXM5",
+                4,
+                0,
+                new BigDecimal("2.00"),
+                "USD",
+                now.minusSeconds(20)
+        );
+
+        AuctionEngine.AuctionClearingResult result = auctionEngine.clearAuction(
+                window,
+                List.of(expiredBid, validBid),
+                List.of(ask),
+                new BigDecimal("1.00"),
+                new BigDecimal("2.50"),
+                now
+        );
+
+        assertEquals(2, result.clearedGpuCount());
+        assertEquals(1, result.winningBidCount());
+        assertEquals(0, result.clearingPricePerGpuHour().compareTo(new BigDecimal("3.50")));
+    }
+
+    private Bid bid(UUID tenantId, int count, String maxPrice, Instant createdAt, Instant expiresAt) {
         Bid b = new Bid();
         b.setId(UUID.randomUUID());
         b.setTenantId(tenantId);
@@ -85,12 +128,8 @@ class AuctionEngineTest {
         b.setCurrency("USD");
         b.setAllowPartialFill(true);
         b.setStatus("ACTIVE");
-        try {
-            var field = Bid.class.getDeclaredField("createdAt");
-            field.setAccessible(true);
-            field.set(b, createdAt);
-        } catch (ReflectiveOperationException ignored) {
-        }
+        b.setCreatedAt(createdAt);
+        b.setExpiresAt(expiresAt);
         return b;
     }
 }

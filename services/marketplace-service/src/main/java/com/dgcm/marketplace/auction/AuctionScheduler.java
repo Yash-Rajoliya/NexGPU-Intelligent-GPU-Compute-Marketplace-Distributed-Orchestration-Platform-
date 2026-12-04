@@ -14,15 +14,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class AuctionScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(AuctionScheduler.class);
+    private static final Duration WINDOW_DURATION = Duration.ofSeconds(30);
 
     private final MarketRepository marketRepository;
     private final DynamicPricingService dynamicPricingService;
     private final AuctionEventPublisher auctionEventPublisher;
+    private final AtomicBoolean cycleRunning = new AtomicBoolean(false);
 
     public AuctionScheduler(
             MarketRepository marketRepository,
@@ -36,46 +39,77 @@ public class AuctionScheduler {
 
     @Scheduled(fixedDelayString = "${dgcm.marketplace.clearing-interval-ms:5000}")
     public void runClearingCycle() {
-        List<Market> openMarkets = marketRepository.findByStatus("OPEN");
-        for (Market market : openMarkets) {
-            try {
-                Instant now = Instant.now();
-                UUID auctionId = market.getActiveAuctionId() != null ? market.getActiveAuctionId() : UUID.randomUUID();
-                market.setActiveAuctionId(auctionId);
+        if (!cycleRunning.compareAndSet(false, true)) {
+            log.debug("Skipping overlapping auction clearing cycle");
+            return;
+        }
+        try {
+            List<Market> openMarkets = marketRepository.findByStatus("OPEN");
+            for (Market market : openMarkets) {
+                try {
+                    Instant now = Instant.now();
+                    UUID currentAuctionId = market.getActiveAuctionId() != null
+                            ? market.getActiveAuctionId()
+                            : UUID.randomUUID();
 
-                dynamicPricingService.recalculatePrice(market, 0, null);
-                marketRepository.save(market);
-
-                if (auctionEventPublisher != null) {
-                    auctionEventPublisher.publishAuctionCleared(
-                            auctionId,
-                            market.getRegionCode(),
+                    MarketWindow closingWindow = new MarketWindow(
+                            currentAuctionId,
                             market.getGpuModel(),
-                            0,
-                            0,
-                            market.getCurrentPricePerGpuHour(),
-                            market.getCurrency(),
-                            now
-                    );
+                            market.getRegionCode(),
+                            market.getPricingTier().name(),
+                            "CONTINUOUS_DOUBLE_AUCTION",
+                            now.minus(WINDOW_DURATION),
+                            now,
+                            "RUNNING"
+                    ).transitionTo("CLEARING", now).transitionTo("COMPLETED", now);
+
+                    dynamicPricingService.recalculatePrice(market, 0, null);
                     UUID nextAuctionId = UUID.randomUUID();
                     market.setActiveAuctionId(nextAuctionId);
                     marketRepository.save(market);
-                    auctionEventPublisher.publishAuctionOpened(
-                            nextAuctionId,
-                            market.getRegionCode(),
-                            market.getGpuModel(),
-                            Math.max(1, market.getAvailableGpus()),
-                            market.getPricingTier().name(),
-                            "CONTINUOUS_DOUBLE_AUCTION",
-                            BigDecimal.ZERO,
-                            market.getCurrency(),
-                            now,
-                            now.plus(Duration.ofSeconds(30))
-                    );
+
+                    if (auctionEventPublisher != null) {
+                        auctionEventPublisher.publishAuctionCleared(
+                                closingWindow.auctionId(),
+                                market.getRegionCode(),
+                                market.getGpuModel(),
+                                0,
+                                0,
+                                market.getCurrentPricePerGpuHour(),
+                                market.getCurrency(),
+                                now
+                        );
+
+                        MarketWindow nextWindow = new MarketWindow(
+                                nextAuctionId,
+                                market.getGpuModel(),
+                                market.getRegionCode(),
+                                market.getPricingTier().name(),
+                                "CONTINUOUS_DOUBLE_AUCTION",
+                                now,
+                                now.plus(WINDOW_DURATION),
+                                "SCHEDULED"
+                        ).transitionTo("RUNNING", now);
+
+                        auctionEventPublisher.publishAuctionOpened(
+                                nextWindow.auctionId(),
+                                market.getRegionCode(),
+                                market.getGpuModel(),
+                                Math.max(1, market.getAvailableGpus()),
+                                nextWindow.pricingMode(),
+                                nextWindow.mechanism(),
+                                BigDecimal.ZERO,
+                                market.getCurrency(),
+                                nextWindow.opensAt(),
+                                nextWindow.closesAt()
+                        );
+                    }
+                } catch (Exception ex) {
+                    log.error("Error running auction clearing cycle for market={}", market.getMarketKey(), ex);
                 }
-            } catch (Exception ex) {
-                log.error("Error running auction clearing cycle for market={}", market.getMarketKey(), ex);
             }
+        } finally {
+            cycleRunning.set(false);
         }
     }
 }
