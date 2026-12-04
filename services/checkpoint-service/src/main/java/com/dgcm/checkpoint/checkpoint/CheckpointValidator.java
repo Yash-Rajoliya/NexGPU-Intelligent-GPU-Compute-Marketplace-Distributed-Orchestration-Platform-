@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class CheckpointValidator {
@@ -52,13 +53,27 @@ public class CheckpointValidator {
         if (record.getSizeBytes() <= 0) {
             errors.add("sizeBytes must be positive");
         }
-        if (errors.isEmpty() && !objectStorageClient.verifyObjectIntegrity(
-                record.getStorageUri(),
-                record.getChecksumSha256(),
-                record.getSizeBytes()
-        )) {
-            errors.add("Object storage artifact verification failed for uri=" + record.getStorageUri());
+
+        if (errors.isEmpty() && record.getStorageUri() != null) {
+            Optional<ObjectStorageClient.StoredObjectMetadata> storedOpt =
+                    objectStorageClient.headObject(record.getStorageUri());
+            if (storedOpt.isPresent()) {
+                ObjectStorageClient.StoredObjectMetadata stored = storedOpt.get();
+                if (!record.getChecksumSha256().equalsIgnoreCase(stored.sha256())) {
+                    errors.add("Checksum mismatch for uri=" + record.getStorageUri());
+                }
+                if (record.getSizeBytes() != stored.sizeBytes()) {
+                    errors.add("Size mismatch for uri=" + record.getStorageUri());
+                }
+            } else if (!objectStorageClient.verifyObjectIntegrity(
+                    record.getStorageUri(),
+                    record.getChecksumSha256(),
+                    record.getSizeBytes()
+            )) {
+                errors.add("Object storage artifact verification failed for uri=" + record.getStorageUri());
+            }
         }
+
         return errors.isEmpty() ? ValidationResult.ok() : ValidationResult.invalid(errors);
     }
 }

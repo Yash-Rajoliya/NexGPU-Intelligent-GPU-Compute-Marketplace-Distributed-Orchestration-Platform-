@@ -9,8 +9,6 @@ import com.dgcm.checkpoint.storage.CheckpointRepository.CheckpointRecord;
 import com.dgcm.checkpoint.storage.ObjectStorageClient;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
-
 @Component
 public class MigrationExecutor {
 
@@ -35,13 +33,36 @@ public class MigrationExecutor {
     }
 
     public MigrationRecord execute(MigrationRecord initial, MigrationPlanner.MigrationPlan plan) {
+        return executeTransfer(initial, plan, initial.transferredBytes(), false);
+    }
+
+    public MigrationRecord executeTransfer(
+            MigrationRecord initial,
+            MigrationPlanner.MigrationPlan plan,
+            long reportedTransferredBytes,
+            boolean simulateInterruption
+    ) {
         MigrationRecord current = initial;
+
+        if (current.state() == MigrationState.COMPLETED) {
+            return current;
+        }
 
         try {
             CheckpointRecord checkpoint;
-            if (plan.requiresFreshCheckpoint() || plan.existingCheckpointId() == null) {
+            if (current.checkpointId() != null) {
+                checkpoint = metadataService.getCheckpoint(current.checkpointId());
+            } else if (!plan.requiresFreshCheckpoint() && plan.existingCheckpointId() != null) {
+                checkpoint = metadataService.getCheckpoint(plan.existingCheckpointId());
+            } else {
                 stateMachine.requireTransition(current.state(), MigrationState.CHECKPOINTING);
-                current = current.withTransition(MigrationState.CHECKPOINTING, null, 0L, current.attemptCount(), null);
+                current = current.withTransition(
+                        MigrationState.CHECKPOINTING,
+                        null,
+                        current.transferredBytes(),
+                        current.attemptCount(),
+                        null
+                );
                 publish("migration.checkpointing", current);
 
                 checkpoint = checkpointManager.createAndVerifyCheckpoint(
@@ -51,14 +72,12 @@ public class MigrationExecutor {
                                 current.sourceNodeId(),
                                 "mig-" + current.migrationId(),
                                 1,
-                                System.currentTimeMillis(),
+                                current.attemptCount(),
                                 null,
                                 null,
                                 0L
                         )
                 );
-            } else {
-                checkpoint = metadataService.getCheckpoint(plan.existingCheckpointId());
             }
 
             if (!"VERIFIED".equalsIgnoreCase(checkpoint.getStatus())) {
@@ -68,15 +87,18 @@ public class MigrationExecutor {
                         checkpoint.getId(),
                         current.transferredBytes(),
                         current.attemptCount(),
-                        "Checkpoint verification failed with status=" + checkpoint.getStatus()
+                        "Checkpoint metadata invalid or corrupted with status=" + checkpoint.getStatus()
                 );
                 publish("migration.failed", current);
                 return current;
             }
 
-            // Transition to TRANSFERRING and verify artifact availability for target node
-            stateMachine.requireTransition(current.state(), MigrationState.TRANSFERRING);
             long totalBytes = Math.max(current.totalBytes(), checkpoint.getSizeBytes());
+            stateMachine.requireTransition(current.state(), MigrationState.TRANSFERRING);
+            long resumedBytes = Math.max(current.transferredBytes(), Math.max(0L, reportedTransferredBytes));
+            if (totalBytes > 0L) {
+                resumedBytes = Math.min(totalBytes, resumedBytes);
+            }
             current = new MigrationRecord(
                     current.migrationId(),
                     current.workloadId(),
@@ -87,8 +109,9 @@ public class MigrationExecutor {
                     current.reason(),
                     MigrationState.TRANSFERRING,
                     totalBytes,
-                    0L,
+                    resumedBytes,
                     current.attemptCount(),
+                    current.maxRetries(),
                     null,
                     current.createdAt(),
                     current.updatedAt(),
@@ -108,13 +131,28 @@ public class MigrationExecutor {
                         checkpoint.getId(),
                         current.transferredBytes(),
                         current.attemptCount(),
-                        "Checkpoint object integrity check failed during transfer"
+                        "Checkpoint artifact failed integrity verification"
                 );
                 publish("migration.failed", current);
                 return current;
             }
 
-            // Transition to RESTORING on target node
+            if (simulateInterruption || (totalBytes > 0L && current.transferredBytes() < totalBytes)) {
+                long partial = totalBytes > 0L && !simulateInterruption
+                        ? Math.max(current.transferredBytes(), totalBytes / 2L)
+                        : current.transferredBytes();
+                stateMachine.requireTransition(current.state(), MigrationState.INTERRUPTED);
+                current = current.withTransition(
+                        MigrationState.INTERRUPTED,
+                        checkpoint.getId(),
+                        partial,
+                        current.attemptCount(),
+                        "Checkpoint transfer interrupted at " + partial + "/" + totalBytes + " bytes"
+                );
+                publish("migration.interrupted", current);
+                return current;
+            }
+
             stateMachine.requireTransition(current.state(), MigrationState.RESTORING);
             current = current.withTransition(
                     MigrationState.RESTORING,
@@ -125,7 +163,6 @@ public class MigrationExecutor {
             );
             publish("migration.restoring", current);
 
-            // Transition to COMPLETED
             stateMachine.requireTransition(current.state(), MigrationState.COMPLETED);
             current = current.withTransition(
                     MigrationState.COMPLETED,

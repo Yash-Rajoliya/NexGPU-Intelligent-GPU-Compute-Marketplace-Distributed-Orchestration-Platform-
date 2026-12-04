@@ -13,6 +13,7 @@ public class MigrationStateMachine {
         REQUESTED,
         CHECKPOINTING,
         TRANSFERRING,
+        INTERRUPTED,
         RESTORING,
         COMPLETED,
         FAILED,
@@ -35,11 +36,20 @@ public class MigrationStateMachine {
             long totalBytes,
             long transferredBytes,
             int attemptCount,
+            int maxRetries,
             String failureReason,
             Instant createdAt,
             Instant updatedAt,
             Instant completedAt
     ) {
+        public MigrationRecord {
+            totalBytes = Math.max(0L, totalBytes);
+            long cap = totalBytes > 0L ? totalBytes : Long.MAX_VALUE;
+            transferredBytes = Math.max(0L, Math.min(transferredBytes, cap));
+            attemptCount = Math.max(0, attemptCount);
+            maxRetries = Math.max(1, maxRetries);
+        }
+
         public MigrationRecord withTransition(
                 MigrationState nextState,
                 UUID newCheckpointId,
@@ -48,6 +58,10 @@ public class MigrationStateMachine {
                 String error
         ) {
             Instant now = Instant.now();
+            long effectiveTotal = totalBytes;
+            long clampedTransferred = effectiveTotal > 0L
+                    ? Math.min(effectiveTotal, Math.max(transferredBytes, newTransferredBytes))
+                    : Math.max(transferredBytes, newTransferredBytes);
             return new MigrationRecord(
                     migrationId,
                     workloadId,
@@ -57,9 +71,10 @@ public class MigrationStateMachine {
                     targetNodeId,
                     reason,
                     nextState,
-                    totalBytes,
-                    Math.max(transferredBytes, newTransferredBytes),
-                    newAttemptCount,
+                    effectiveTotal,
+                    clampedTransferred,
+                    Math.max(attemptCount, newAttemptCount),
+                    maxRetries,
                     error,
                     createdAt,
                     now,
@@ -79,21 +94,31 @@ public class MigrationStateMachine {
             case REQUESTED -> Set.of(
                     MigrationState.CHECKPOINTING,
                     MigrationState.TRANSFERRING,
+                    MigrationState.INTERRUPTED,
                     MigrationState.FAILED,
                     MigrationState.CANCELLED
             ).contains(next);
             case CHECKPOINTING -> Set.of(
                     MigrationState.TRANSFERRING,
+                    MigrationState.INTERRUPTED,
                     MigrationState.FAILED,
                     MigrationState.CANCELLED
             ).contains(next);
             case TRANSFERRING -> Set.of(
+                    MigrationState.INTERRUPTED,
+                    MigrationState.RESTORING,
+                    MigrationState.FAILED,
+                    MigrationState.CANCELLED
+            ).contains(next);
+            case INTERRUPTED -> Set.of(
+                    MigrationState.TRANSFERRING,
                     MigrationState.RESTORING,
                     MigrationState.FAILED,
                     MigrationState.CANCELLED
             ).contains(next);
             case RESTORING -> Set.of(
                     MigrationState.COMPLETED,
+                    MigrationState.INTERRUPTED,
                     MigrationState.FAILED,
                     MigrationState.CANCELLED
             ).contains(next);

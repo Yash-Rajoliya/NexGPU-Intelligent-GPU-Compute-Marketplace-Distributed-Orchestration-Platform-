@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -53,13 +54,22 @@ public class CheckpointManager {
         Objects.requireNonNull(cmd.workloadId(), "workloadId is required");
         Objects.requireNonNull(cmd.tenantId(), "tenantId is required");
 
-        if (cmd.idempotencyKey() != null && !cmd.idempotencyKey().isBlank()) {
-            var existing = checkpointRepository.findByWorkloadIdAndIdempotencyKey(
-                    cmd.workloadId(),
-                    cmd.idempotencyKey().trim()
-            );
-            if (existing.isPresent()) {
-                return existing.get();
+        String normalizedKey = (cmd.idempotencyKey() != null && !cmd.idempotencyKey().isBlank())
+                ? cmd.idempotencyKey().trim()
+                : null;
+
+        if (normalizedKey != null) {
+            Optional<CheckpointRecord> existingOpt =
+                    checkpointRepository.findByWorkloadIdAndIdempotencyKey(cmd.workloadId(), normalizedKey);
+            if (existingOpt.isPresent()) {
+                CheckpointRecord existing = existingOpt.get();
+                // Re-verify if previously stuck in CREATED; never overwrite VERIFIED or CORRUPTED records
+                if (!"CREATED".equalsIgnoreCase(existing.getStatus())) {
+                    return existing;
+                }
+                CheckpointValidator.ValidationResult recheck = checkpointValidator.validate(existing);
+                existing.setStatus(recheck.valid() ? "VERIFIED" : "CORRUPTED");
+                return checkpointRepository.save(existing);
             }
         }
 
@@ -79,15 +89,13 @@ public class CheckpointManager {
             uri = stored.uri();
             checksum = stored.sha256();
             sizeBytes = stored.sizeBytes();
-        } else if (checksum != null && sizeBytes > 0) {
-            objectStorageClient.registerExternalUri(uri, checksum, sizeBytes);
         }
 
         CheckpointRecord record = new CheckpointRecord();
         record.setWorkloadId(cmd.workloadId());
         record.setTenantId(cmd.tenantId());
         record.setNodeId(cmd.nodeId());
-        record.setIdempotencyKey(cmd.idempotencyKey() != null ? cmd.idempotencyKey().trim() : null);
+        record.setIdempotencyKey(normalizedKey);
         record.setEpoch(cmd.epoch());
         record.setStepNumber(cmd.stepNumber());
         record.setStorageUri(uri);
@@ -105,14 +113,16 @@ public class CheckpointManager {
             saved.setStatus("VERIFIED");
             saved = checkpointRepository.save(saved);
 
-            ArtifactRepository.CheckpointArtifact artifact = new ArtifactRepository.CheckpointArtifact();
-            artifact.setCheckpointId(saved.getId());
-            artifact.setShardIndex(0);
-            artifact.setObjectKey(saved.getStorageUri());
-            artifact.setChecksumSha256(saved.getChecksumSha256());
-            artifact.setSizeBytes(saved.getSizeBytes());
-            artifact.setVerified(true);
-            artifactRepository.save(artifact);
+            if (artifactRepository.findByCheckpointIdOrderByShardIndexAsc(saved.getId()).isEmpty()) {
+                ArtifactRepository.CheckpointArtifact artifact = new ArtifactRepository.CheckpointArtifact();
+                artifact.setCheckpointId(saved.getId());
+                artifact.setShardIndex(0);
+                artifact.setObjectKey(saved.getStorageUri());
+                artifact.setChecksumSha256(saved.getChecksumSha256());
+                artifact.setSizeBytes(saved.getSizeBytes());
+                artifact.setVerified(true);
+                artifactRepository.save(artifact);
+            }
 
             if (eventPublisher != null) {
                 eventPublisher.publishCheckpointVerified(saved);

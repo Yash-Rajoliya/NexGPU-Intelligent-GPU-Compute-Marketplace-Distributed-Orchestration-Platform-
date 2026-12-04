@@ -1,6 +1,7 @@
 package com.dgcm.checkpoint.recovery;
 
 import com.dgcm.checkpoint.checkpoint.CheckpointMetadataService;
+import com.dgcm.checkpoint.checkpoint.CheckpointValidator;
 import com.dgcm.checkpoint.storage.CheckpointRepository.CheckpointRecord;
 import org.springframework.stereotype.Component;
 
@@ -24,31 +25,42 @@ public class RecoveryPlanner {
     ) {}
 
     private final CheckpointMetadataService metadataService;
+    private final CheckpointValidator checkpointValidator;
 
     public RecoveryPlanner(CheckpointMetadataService metadataService) {
         this.metadataService = metadataService;
+        this.checkpointValidator = null;
+    }
+
+    public RecoveryPlanner(
+            CheckpointMetadataService metadataService,
+            CheckpointValidator checkpointValidator
+    ) {
+        this.metadataService = metadataService;
+        this.checkpointValidator = checkpointValidator;
     }
 
     public RecoveryPlan buildPlan(UUID workloadId, UUID tenantId, UUID targetNodeId) {
         List<CheckpointRecord> history = metadataService.listByWorkload(workloadId);
-        CheckpointRecord latestVerified = history.stream()
+        CheckpointRecord latestValidVerified = history.stream()
                 .filter(c -> "VERIFIED".equalsIgnoreCase(c.getStatus()))
+                .filter(c -> checkpointValidator == null || checkpointValidator.validate(c).valid())
                 .findFirst()
                 .orElse(null);
 
-        if (latestVerified != null) {
+        if (latestValidVerified != null) {
             return new RecoveryPlan(
                     workloadId,
                     tenantId,
                     "CHECKPOINT_RESUME",
-                    latestVerified.getId(),
-                    latestVerified.getStorageUri(),
-                    latestVerified.getChecksumSha256(),
-                    latestVerified.getEpoch(),
-                    latestVerified.getStepNumber(),
+                    latestValidVerified.getId(),
+                    latestValidVerified.getStorageUri(),
+                    latestValidVerified.getChecksumSha256(),
+                    latestValidVerified.getEpoch(),
+                    latestValidVerified.getStepNumber(),
                     targetNodeId,
-                    "Resuming from latest verified checkpoint at epoch=" + latestVerified.getEpoch()
-                            + ", step=" + latestVerified.getStepNumber()
+                    "Resuming from latest verified checkpoint at epoch=" + latestValidVerified.getEpoch()
+                            + ", step=" + latestValidVerified.getStepNumber()
             );
         }
 
@@ -62,7 +74,7 @@ public class RecoveryPlanner {
                 0,
                 0L,
                 targetNodeId,
-                "No verified checkpoint available; cold-restarting workload from step 0"
+                "No valid verified checkpoint available; cold-restarting workload from step 0"
         );
     }
 }
