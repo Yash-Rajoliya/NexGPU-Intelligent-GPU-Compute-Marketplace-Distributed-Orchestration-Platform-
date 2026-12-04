@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: dgcm-marketplace-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/dgcm}
+    username: ${SPRING_DATASOURCE_USERNAME:dgcm}
+    password: ${SPRING_DATASOURCE_PASSWORD:dgcm}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: marketplace
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+dgcm:
+  marketplace:
+    clearing-interval-ms: ${MARKETPLACE_CLEARING_INTERVAL_MS:5000}
+  kafka:
+    topics:
+      market-events: ${KAFKA_TOPIC_MARKET_EVENTS:dgcm.market.events}
