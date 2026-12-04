@@ -16,6 +16,7 @@ public class SchedulerState {
 
     private final Map<UUID, PlacementDecision> decisionsByWorkload = new ConcurrentHashMap<>();
     private final Map<UUID, SchedulingLease> leasesByWorkload = new ConcurrentHashMap<>();
+    private final Map<UUID, CheckpointMigrationState> migrationsByWorkload = new ConcurrentHashMap<>();
     private final String instanceId = "scheduler-" + UUID.randomUUID().toString().substring(0, 8);
 
     public boolean tryAcquireLease(UUID workloadId, Duration ttl) {
@@ -45,5 +46,29 @@ public class SchedulerState {
 
     public Collection<PlacementDecision> allDecisions() {
         return decisionsByWorkload.values();
+    }
+
+    public void recordCheckpointMigration(CheckpointMigrationState state) {
+        if (state != null && state.workloadId() != null) {
+            migrationsByWorkload.compute(state.workloadId(), (id, existing) -> {
+                if (existing == null) {
+                    return state;
+                }
+                // Once RECOVERED, keep terminal recovered state unless explicitly replaced with a newer migrationId
+                if (existing.phase() == CheckpointMigrationState.MigrationPhase.RECOVERED
+                        && Objects.equals(existing.migrationId(), state.migrationId())) {
+                    return existing;
+                }
+                return state;
+            });
+        }
+    }
+
+    public Optional<CheckpointMigrationState> getCheckpointMigration(UUID workloadId) {
+        return Optional.ofNullable(migrationsByWorkload.get(workloadId));
+    }
+
+    public Collection<CheckpointMigrationState> allCheckpointMigrations() {
+        return migrationsByWorkload.values();
     }
 }

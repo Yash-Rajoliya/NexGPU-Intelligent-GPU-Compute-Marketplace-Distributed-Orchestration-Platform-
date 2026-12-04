@@ -9,9 +9,10 @@ public class LocalityScorer {
     public double score(PlacementConstraints constraints, PlacementConstraints.NodeCandidate node) {
         double score = 50.0;
 
+        // Region topology affinity
         if (constraints.preferredRegion() != null && node.regionCode() != null) {
             if (constraints.preferredRegion().equalsIgnoreCase(node.regionCode())) {
-                score += 25.0;
+                score += 20.0;
             } else {
                 score -= 25.0;
             }
@@ -19,16 +20,28 @@ public class LocalityScorer {
             score += 10.0;
         }
 
-        // Prefer single-node fit to maximize NVLink/PCIe locality
+        // Interconnect & rack topology affinity
+        if (constraints.requiredInterconnect() != null && node.interconnect() != null
+                && constraints.requiredInterconnect().equalsIgnoreCase(node.interconnect())) {
+            score += 10.0;
+        }
+        if (node.rackId() != null && !node.rackId().isBlank()) {
+            score += 5.0;
+        }
+
+        // GPU memory headroom fit
+        if (constraints.minGpuMemoryMb() > 0 && node.gpuMemoryMb() >= constraints.minGpuMemoryMb()) {
+            long excessMb = node.gpuMemoryMb() - constraints.minGpuMemoryMb();
+            score += excessMb == 0 ? 5.0 : 2.0;
+        }
+
+        // Single-node fit & tight bin packing
         if (node.availableGpus() >= constraints.requiredGpus()) {
-            score += 20.0;
-            // Tight packing bonus (minimal leftover fragmentation)
+            score += 15.0;
             int leftover = node.availableGpus() - constraints.requiredGpus();
             if (leftover == 0) {
                 score += 5.0;
             }
-        } else if (node.totalGpus() >= 8) {
-            score += 5.0;
         }
 
         return Math.max(0.0, Math.min(100.0, score));

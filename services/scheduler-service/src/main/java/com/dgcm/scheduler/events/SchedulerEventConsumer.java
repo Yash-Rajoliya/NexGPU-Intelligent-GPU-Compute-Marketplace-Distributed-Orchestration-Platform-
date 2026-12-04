@@ -47,30 +47,38 @@ public class SchedulerEventConsumer {
             String tenantIdRaw = root.path("tenant_id").asText(null);
             JsonNode data = root.path("data");
 
-            if (workloadIdRaw == null || tenantIdRaw == null) {
+            if (workloadIdRaw == null) {
                 return;
             }
             UUID workloadId = UUID.fromString(workloadIdRaw);
-            UUID tenantId = UUID.fromString(tenantIdRaw);
+            UUID tenantId = tenantIdRaw != null ? UUID.fromString(tenantIdRaw) : null;
 
             switch (eventType) {
                 case "workload.validated" -> {
-                    int gpuCount = data.path("gpu_count").asInt(1);
-                    long minMem = data.path("min_gpu_memory_mib").asLong(0L);
+                    if (tenantId == null) {
+                        return;
+                    }
+                    int gpuCount = Math.max(1, data.path("gpu_count").asInt(1));
+                    long minMem = Math.max(0L, data.path("min_gpu_memory_mib").asLong(0L));
+                    int cpuMillicores = Math.max(0, data.path("required_cpu_millicores").asInt(4000));
+                    long ramMb = Math.max(0L, data.path("required_memory_mb").asLong(16384L));
                     String model = data.path("gpu_model").asText("H100-SXM5");
+                    String interconnect = data.path("required_interconnect").asText(null);
+                    int priority = data.path("priority_score").asInt(50);
+
                     PlacementConstraints constraints = new PlacementConstraints(
                             workloadId,
                             tenantId,
                             model,
                             gpuCount,
                             minMem,
-                            4000,
-                            16384L,
+                            cpuMillicores,
+                            ramMb,
                             data.path("preferred_region").asText(null),
-                            null,
+                            interconnect,
                             gpuCount > 1,
                             data.path("preemptible").asBoolean(true),
-                            50,
+                            priority,
                             null,
                             null
                     );
@@ -78,8 +86,9 @@ public class SchedulerEventConsumer {
                 }
                 case "workload.cancelled", "workload.completed", "workload.failed" -> {
                     priorityQueueManager.remove(workloadId);
+                    fairQueueManager.releaseWorkloadAllocation(workloadId);
                     int releasedGpus = data.path("gpu_count").asInt(0);
-                    if (releasedGpus > 0) {
+                    if (releasedGpus > 0 && tenantId != null) {
                         fairQueueManager.releaseAllocation(tenantId, releasedGpus);
                     }
                 }

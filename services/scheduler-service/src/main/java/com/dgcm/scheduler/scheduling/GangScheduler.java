@@ -20,8 +20,8 @@ public class GangScheduler {
     }
 
     /**
-     * Co-schedules all gang tasks atomically within a single cluster (preferring rack locality)
-     * so distributed collective communication (e.g., NCCL all-reduce) never partially places.
+     * Co-schedules all gang tasks atomically within a single cluster (and single rack when rack
+     * locality is required or available) while verifying GPU memory & resource constraints.
      */
     public List<PlacementDecision.NodeAllocation> scheduleGang(
             PlacementConstraints constraints,
@@ -32,10 +32,16 @@ public class GangScheduler {
         }
 
         int needed = constraints.requiredGpus();
+        List<PlacementConstraints.NodeCandidate> validNodes = eligibleNodes.stream()
+                .filter(n -> n.healthy() && n.allocatable() && n.availableGpus() > 0)
+                .filter(n -> constraints.minGpuMemoryMb() <= 0 || n.gpuMemoryMb() >= constraints.minGpuMemoryMb())
+                .filter(n -> constraints.requiredCpuMillicores() <= 0 || n.availableCpuMillicores() >= constraints.requiredCpuMillicores())
+                .filter(n -> constraints.requiredMemoryMb() <= 0 || n.availableMemoryMb() >= constraints.requiredMemoryMb())
+                .toList();
 
-        // First attempt rack-local gang placement
-        Map<String, List<PlacementConstraints.NodeCandidate>> byRack = eligibleNodes.stream()
-                .filter(n -> n.rackId() != null && !n.rackId().isBlank())
+        // Attempt rack-local gang placement
+        Map<String, List<PlacementConstraints.NodeCandidate>> byRack = validNodes.stream()
+                .filter(n -> n.clusterId() != null && n.rackId() != null && !n.rackId().isBlank())
                 .collect(Collectors.groupingBy(n -> n.clusterId() + "::" + n.rackId()));
 
         List<List<PlacementConstraints.NodeCandidate>> viableRacks = byRack.values().stream()
@@ -45,13 +51,18 @@ public class GangScheduler {
 
         for (List<PlacementConstraints.NodeCandidate> rackNodes : viableRacks) {
             List<PlacementDecision.NodeAllocation> packed = binPackingEngine.pack(constraints, rackNodes);
-            if (!packed.isEmpty()) {
+            if (!packed.isEmpty() && packed.stream().mapToInt(PlacementDecision.NodeAllocation::gpuCount).sum() == needed) {
                 return packed;
             }
         }
 
-        // Fallback to cluster-local gang placement
-        Map<UUID, List<PlacementConstraints.NodeCandidate>> byCluster = eligibleNodes.stream()
+        // If strict rack locality is required, do not split across racks
+        if (constraints.requiresRackLocality()) {
+            return List.of();
+        }
+
+        // Cluster-local gang placement across racks within the same cluster
+        Map<UUID, List<PlacementConstraints.NodeCandidate>> byCluster = validNodes.stream()
                 .filter(n -> n.clusterId() != null)
                 .collect(Collectors.groupingBy(PlacementConstraints.NodeCandidate::clusterId));
 
@@ -62,7 +73,7 @@ public class GangScheduler {
 
         for (List<PlacementConstraints.NodeCandidate> clusterNodes : viableClusters) {
             List<PlacementDecision.NodeAllocation> packed = binPackingEngine.pack(constraints, clusterNodes);
-            if (!packed.isEmpty()) {
+            if (!packed.isEmpty() && packed.stream().mapToInt(PlacementDecision.NodeAllocation::gpuCount).sum() == needed) {
                 return packed;
             }
         }

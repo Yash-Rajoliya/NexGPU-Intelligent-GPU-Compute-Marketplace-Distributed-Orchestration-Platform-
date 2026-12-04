@@ -44,6 +44,9 @@ public class SchedulingEngine {
     }
 
     public boolean enqueueWorkload(PlacementConstraints constraints) {
+        if (constraints == null || constraints.workloadId() == null) {
+            return false;
+        }
         WorkloadQueue entry = new WorkloadQueue(
                 constraints.workloadId(),
                 constraints.tenantId(),
@@ -59,7 +62,11 @@ public class SchedulingEngine {
             PlacementConstraints constraints,
             List<PlacementConstraints.NodeCandidate> candidates
     ) {
-        UUID workloadId = constraints.workloadId();
+        UUID workloadId = constraints != null ? constraints.workloadId() : null;
+        if (workloadId == null) {
+            return placementEngine.place(constraints, candidates);
+        }
+
         if (!schedulerState.tryAcquireLease(workloadId, LEASE_TTL)) {
             return PlacementDecision.unschedulable(
                     workloadId,
@@ -74,7 +81,7 @@ public class SchedulingEngine {
             schedulerState.recordDecision(decision);
             if (decision.isPlaced()) {
                 priorityQueueManager.remove(workloadId);
-                fairQueueManager.recordAllocation(constraints.tenantId(), decision.totalAssignedGpus());
+                fairQueueManager.recordWorkloadAllocation(workloadId, constraints.tenantId(), decision.totalAssignedGpus());
             }
             if (eventPublisher != null) {
                 eventPublisher.publishPlacementDecision(decision);
@@ -85,7 +92,7 @@ public class SchedulingEngine {
         }
     }
 
-    public List<PlacementDecision> runSchedulingCycle(List<PlacementConstraints.NodeCandidate> availableNodes) {
+    public synchronized List<PlacementDecision> runSchedulingCycle(List<PlacementConstraints.NodeCandidate> availableNodes) {
         List<WorkloadQueue> snapshot = priorityQueueManager.snapshot();
         if (snapshot.isEmpty()) {
             return List.of();
@@ -96,10 +103,16 @@ public class SchedulingEngine {
         List<PlacementDecision> results = new ArrayList<>();
 
         for (WorkloadQueue entry : fairOrdered) {
-            PlacementDecision decision = scheduleSingle(entry.constraints(), mutablePool);
-            results.add(decision);
-            if (decision.isPlaced()) {
-                deductAllocatedCapacity(mutablePool, decision);
+            // Skip if cancelled or already scheduled concurrently
+            if (priorityQueueManager.remove(entry.workloadId())) {
+                PlacementDecision decision = scheduleSingle(entry.constraints(), mutablePool);
+                results.add(decision);
+                if (decision.isPlaced()) {
+                    deductAllocatedCapacity(mutablePool, entry.constraints(), decision);
+                } else {
+                    // Re-enqueue unschedulable workload if still valid
+                    priorityQueueManager.enqueue(entry.withIncrementedAttempt());
+                }
             }
         }
         return results;
@@ -107,6 +120,7 @@ public class SchedulingEngine {
 
     private void deductAllocatedCapacity(
             List<PlacementConstraints.NodeCandidate> pool,
+            PlacementConstraints constraints,
             PlacementDecision decision
     ) {
         for (PlacementDecision.NodeAllocation alloc : decision.allocations()) {
@@ -124,8 +138,8 @@ public class SchedulingEngine {
                             n.totalGpus(),
                             Math.max(0, n.availableGpus() - alloc.gpuCount()),
                             n.gpuMemoryMb(),
-                            n.availableCpuMillicores(),
-                            n.availableMemoryMb(),
+                            Math.max(0, n.availableCpuMillicores() - constraints.requiredCpuMillicores()),
+                            Math.max(0L, n.availableMemoryMb() - constraints.requiredMemoryMb()),
                             n.hourlyPricePerGpu(),
                             n.healthScore(),
                             n.healthy(),

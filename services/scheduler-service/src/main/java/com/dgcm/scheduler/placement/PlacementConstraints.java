@@ -32,6 +32,11 @@ public record PlacementConstraints(
                 : null;
     }
 
+    public boolean requiresRackLocality() {
+        return gangRequired && requiredInterconnect != null
+                && (requiredInterconnect.contains("nvlink") || requiredInterconnect.equals("rack"));
+    }
+
     public record NodeCandidate(
             UUID nodeId,
             UUID clusterId,

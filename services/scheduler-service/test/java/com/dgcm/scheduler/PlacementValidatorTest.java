@@ -51,4 +51,47 @@ class PlacementValidatorTest {
         PlacementValidator.ValidationResult result = validator.validateDecision(constraints, invalidCrossCluster, null);
         assertFalse(result.valid());
     }
+
+    @Test
+    void rejectsNodeWithInsufficientGpuMemory() {
+        PlacementValidator validator = new PlacementValidator();
+        PlacementConstraints constraints = new PlacementConstraints(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "A100-80GB",
+                2,
+                81920L,
+                8000,
+                32768L,
+                "us-east-1",
+                null,
+                false,
+                true,
+                50,
+                new BigDecimal("4.00"),
+                null
+        );
+
+        PlacementConstraints.NodeCandidate lowVramNode = new PlacementConstraints.NodeCandidate(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "us-east-1",
+                "rack-1",
+                "A100-80GB",
+                "nvlink",
+                4,
+                4,
+                40960L,
+                32000,
+                131072L,
+                new BigDecimal("2.00"),
+                95.0,
+                true,
+                true,
+                List.of()
+        );
+
+        assertFalse(validator.isNodeEligible(constraints, lowVramNode));
+    }
 }

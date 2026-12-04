@@ -24,9 +24,9 @@ public class BinPackingEngine {
     ) {}
 
     /**
-     * Best-fit-decreasing bin packing with node score tie-breaking:
-     * 1. Prefer a single node that fits the entire workload with minimal leftover GPU fragmentation.
-     * 2. Otherwise pack across highest-scoring nodes in descending available GPU order.
+     * Best-fit-decreasing bin packing with memory fit, topology preference, and node score tie-breaking:
+     * 1. Prefer a single node that satisfies GPU memory & capacity with minimal leftover GPU fragmentation.
+     * 2. Otherwise pack across highest-scoring nodes grouped by topology (rack/cluster) first.
      */
     public List<PlacementDecision.NodeAllocation> pack(
             PlacementConstraints constraints,
@@ -37,19 +37,25 @@ public class BinPackingEngine {
         }
 
         int needed = constraints.requiredGpus();
-        int totalAvailable = eligibleNodes.stream()
+        List<PlacementConstraints.NodeCandidate> memoryAndCapacityValid = eligibleNodes.stream()
+                .filter(n -> n.healthy() && n.allocatable() && n.availableGpus() > 0)
+                .filter(n -> constraints.minGpuMemoryMb() <= 0 || n.gpuMemoryMb() >= constraints.minGpuMemoryMb())
+                .filter(n -> constraints.requiredCpuMillicores() <= 0 || n.availableCpuMillicores() >= constraints.requiredCpuMillicores())
+                .filter(n -> constraints.requiredMemoryMb() <= 0 || n.availableMemoryMb() >= constraints.requiredMemoryMb())
+                .toList();
+
+        int totalAvailable = memoryAndCapacityValid.stream()
                 .mapToInt(PlacementConstraints.NodeCandidate::availableGpus)
                 .sum();
         if (totalAvailable < needed) {
             return List.of();
         }
 
-        List<ScoredCandidate> scored = eligibleNodes.stream()
-                .filter(n -> n.availableGpus() > 0)
+        List<ScoredCandidate> scored = memoryAndCapacityValid.stream()
                 .map(n -> new ScoredCandidate(n, nodeScorer.scoreNode(constraints, n)))
                 .toList();
 
-        // Step 1: Best-fit single-node placement (smallest sufficient residual capacity, highest score)
+        // Step 1: Best-fit single-node placement (smallest sufficient residual GPU count, highest score)
         ScoredCandidate bestSingleNode = scored.stream()
                 .filter(sc -> sc.candidate().availableGpus() >= needed)
                 .min(Comparator
@@ -70,10 +76,12 @@ public class BinPackingEngine {
             ));
         }
 
-        // Step 2: Multi-node decreasing bin-packing across highest-scoring nodes
+        // Step 2: Multi-node bin packing ordered by score, rack/cluster affinity, and descending available GPUs
         List<ScoredCandidate> orderedMulti = scored.stream()
                 .sorted(Comparator
                         .comparingDouble(ScoredCandidate::score).reversed()
+                        .thenComparing(sc -> sc.candidate().clusterId() != null ? sc.candidate().clusterId().toString() : "")
+                        .thenComparing(sc -> sc.candidate().rackId() != null ? sc.candidate().rackId() : "")
                         .thenComparing(Comparator.comparingInt((ScoredCandidate sc) -> sc.candidate().availableGpus()).reversed()))
                 .toList();
 

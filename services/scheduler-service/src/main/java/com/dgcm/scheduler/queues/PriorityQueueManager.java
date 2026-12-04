@@ -15,51 +15,65 @@ public class PriorityQueueManager {
 
     private static final Comparator<WorkloadQueue> ENTRY_ORDER = Comparator
             .comparingInt(WorkloadQueue::priorityScore).reversed()
-            .thenComparing(WorkloadQueue::enqueuedAt)
-            .thenComparing(WorkloadQueue::workloadId);
+            .thenComparing(WorkloadQueue::enqueuedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(WorkloadQueue::workloadId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final PriorityBlockingQueue<WorkloadQueue> queue = new PriorityBlockingQueue<>(64, ENTRY_ORDER);
     private final ConcurrentHashMap<UUID, WorkloadQueue> index = new ConcurrentHashMap<>();
+    private final Object lock = new Object();
 
     public boolean enqueue(WorkloadQueue entry) {
         if (entry == null || entry.workloadId() == null) {
             return false;
         }
-        if (index.putIfAbsent(entry.workloadId(), entry) != null) {
-            return false;
+        synchronized (lock) {
+            if (index.putIfAbsent(entry.workloadId(), entry) != null) {
+                return false;
+            }
+            queue.offer(entry);
+            return true;
         }
-        queue.offer(entry);
-        return true;
     }
 
     public Optional<WorkloadQueue> pollNext() {
-        while (true) {
-            WorkloadQueue next = queue.poll();
-            if (next == null) {
-                return Optional.empty();
-            }
-            if (index.remove(next.workloadId(), next)) {
-                return Optional.of(next);
+        synchronized (lock) {
+            while (true) {
+                WorkloadQueue next = queue.poll();
+                if (next == null) {
+                    return Optional.empty();
+                }
+                if (index.remove(next.workloadId(), next)) {
+                    return Optional.of(next);
+                }
             }
         }
     }
 
     public boolean remove(UUID workloadId) {
-        WorkloadQueue existing = index.remove(workloadId);
-        if (existing != null) {
-            queue.remove(existing);
-            return true;
+        if (workloadId == null) {
+            return false;
         }
-        return false;
+        synchronized (lock) {
+            WorkloadQueue existing = index.remove(workloadId);
+            if (existing != null) {
+                queue.remove(existing);
+                return true;
+            }
+            return false;
+        }
     }
 
     public int size() {
-        return index.size();
+        synchronized (lock) {
+            return index.size();
+        }
     }
 
     public List<WorkloadQueue> snapshot() {
-        List<WorkloadQueue> list = new ArrayList<>(index.values());
-        list.sort(ENTRY_ORDER);
-        return list;
+        synchronized (lock) {
+            List<WorkloadQueue> list = new ArrayList<>(index.values());
+            list.sort(ENTRY_ORDER);
+            return list;
+        }
     }
 }

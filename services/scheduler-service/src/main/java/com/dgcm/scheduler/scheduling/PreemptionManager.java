@@ -1,6 +1,9 @@
 package com.dgcm.scheduler.scheduling;
 
 import com.dgcm.scheduler.placement.PlacementConstraints;
+import com.dgcm.scheduler.state.CheckpointMigrationState;
+import com.dgcm.scheduler.state.SchedulerState;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -12,6 +15,17 @@ import java.util.UUID;
 public class PreemptionManager {
 
     private static final int MIN_PRIORITY_ADVANTAGE = 10;
+
+    private final SchedulerState schedulerState;
+
+    public PreemptionManager() {
+        this.schedulerState = null;
+    }
+
+    @Autowired
+    public PreemptionManager(SchedulerState schedulerState) {
+        this.schedulerState = schedulerState;
+    }
 
     public record PreemptionPlan(
             List<UUID> victimWorkloadIds,
@@ -44,7 +58,8 @@ public class PreemptionManager {
         for (PlacementConstraints.NodeCandidate node : nodes) {
             for (PlacementConstraints.RunningAllocation alloc : node.runningAllocations()) {
                 if (alloc.preemptible()
-                        && (incoming.priorityScore() - alloc.priorityScore()) >= MIN_PRIORITY_ADVANTAGE) {
+                        && (incoming.priorityScore() - alloc.priorityScore()) >= MIN_PRIORITY_ADVANTAGE
+                        && !isAlreadyRecovering(alloc.workloadId())) {
                     victims.add(new VictimCandidate(node.nodeId(), alloc));
                 }
             }
@@ -104,5 +119,15 @@ public class PreemptionManager {
         }
 
         return new PreemptionPlan(selectedVictimIds, reclaimed, augmented);
+    }
+
+    private boolean isAlreadyRecovering(UUID workloadId) {
+        if (schedulerState == null || workloadId == null) {
+            return false;
+        }
+        return schedulerState.getCheckpointMigration(workloadId)
+                .map(state -> state.phase() == CheckpointMigrationState.MigrationPhase.TRANSFERRING
+                        || state.phase() == CheckpointMigrationState.MigrationPhase.VERIFYING)
+                .orElse(false);
     }
 }
