@@ -9,6 +9,8 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -16,6 +18,9 @@ import java.util.UUID;
 @Entity
 @Table(
     name = "compute_nodes",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_nodes_cluster_node_name", columnNames = {"cluster_id", "node_name"})
+    },
     indexes = {
         @Index(name = "idx_nodes_cluster_id", columnList = "cluster_id"),
         @Index(name = "idx_nodes_health_status", columnList = "health_status, allocatable")
@@ -72,8 +77,17 @@ public class ComputeNode {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @PrePersist
     void onCreate() {
+        if (healthStatus == null || healthStatus.isBlank()) {
+            healthStatus = "HEALTHY";
+        } else {
+            healthStatus = healthStatus.trim().toUpperCase();
+        }
         Instant now = Instant.now();
         if (createdAt == null) {
             createdAt = now;
@@ -83,11 +97,18 @@ public class ComputeNode {
 
     @PreUpdate
     void onUpdate() {
+        if (healthStatus != null && !healthStatus.isBlank()) {
+            healthStatus = healthStatus.trim().toUpperCase();
+        }
         updatedAt = Instant.now();
     }
 
     public boolean isHealthy() {
-        return "HEALTHY".equalsIgnoreCase(healthStatus) && allocatable;
+        return ("HEALTHY".equalsIgnoreCase(healthStatus) || "DEGRADED".equalsIgnoreCase(healthStatus)) && allocatable;
+    }
+
+    public boolean isUnhealthy() {
+        return "UNHEALTHY".equalsIgnoreCase(healthStatus) || "OFFLINE".equalsIgnoreCase(healthStatus);
     }
 
     public UUID getId() {
@@ -154,6 +175,10 @@ public class ComputeNode {
         return updatedAt;
     }
 
+    public long getVersion() {
+        return version;
+    }
+
     public void setId(UUID id) {
         this.id = id;
     }
@@ -179,11 +204,11 @@ public class ComputeNode {
     }
 
     public void setGpuCount(int gpuCount) {
-        this.gpuCount = gpuCount;
+        this.gpuCount = Math.max(0, gpuCount);
     }
 
     public void setAvailableGpus(int availableGpus) {
-        this.availableGpus = availableGpus;
+        this.availableGpus = Math.max(0, availableGpus);
     }
 
     public void setCpuCores(int cpuCores) {

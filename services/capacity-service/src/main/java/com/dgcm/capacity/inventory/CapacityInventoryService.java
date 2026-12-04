@@ -1,5 +1,6 @@
 package com.dgcm.capacity.inventory;
 
+import com.dgcm.capacity.aggregation.CapacityAggregator;
 import com.dgcm.capacity.domain.CapacitySnapshot;
 import com.dgcm.capacity.domain.ComputeNode;
 import com.dgcm.capacity.domain.GpuDevice;
@@ -23,6 +24,7 @@ public class CapacityInventoryService {
     private final NodeRepository nodeRepository;
     private final GpuRepository gpuRepository;
     private final CapacityRepository capacityRepository;
+    private final CapacityAggregator capacityAggregator;
     private final CapacityEventPublisher eventPublisher;
 
     public CapacityInventoryService(
@@ -30,12 +32,14 @@ public class CapacityInventoryService {
             NodeRepository nodeRepository,
             GpuRepository gpuRepository,
             CapacityRepository capacityRepository,
+            CapacityAggregator capacityAggregator,
             CapacityEventPublisher eventPublisher
     ) {
         this.clusterRepository = clusterRepository;
         this.nodeRepository = nodeRepository;
         this.gpuRepository = gpuRepository;
         this.capacityRepository = capacityRepository;
+        this.capacityAggregator = capacityAggregator;
         this.eventPublisher = eventPublisher;
     }
 
@@ -52,8 +56,6 @@ public class CapacityInventoryService {
                 .filter(c -> normalizedModel.equalsIgnoreCase(c.getGpuModel()))
                 .toList();
 
-        int totalGpus = 0;
-        int availableGpus = 0;
         int reservedGpus = 0;
         int unhealthyGpus = 0;
 
@@ -66,19 +68,31 @@ public class CapacityInventoryService {
             for (ComputeNode node : nodes) {
                 List<GpuDevice> gpus = gpuRepository.findByNodeIdOrderByDeviceIndexAsc(node.getId());
                 int nodeAvail = 0;
+                boolean nodeCanServe = node.isHealthy();
+
                 for (GpuDevice gpu : gpus) {
                     clusterTotal++;
-                    if (!"HEALTHY".equalsIgnoreCase(gpu.getHealthState()) || "FAULTY".equalsIgnoreCase(gpu.getHealthState())) {
+                    if (!gpu.isHealthy()) {
                         unhealthyGpus++;
-                    } else if ("RESERVED".equalsIgnoreCase(gpu.getAllocationState())) {
+                        continue;
+                    }
+                    if ("RESERVED".equalsIgnoreCase(gpu.getAllocationState())) {
                         reservedGpus++;
-                    } else if (gpu.isAllocatable() && node.isHealthy()) {
+                        continue;
+                    }
+                    if (!nodeCanServe) {
+                        unhealthyGpus++;
+                        continue;
+                    }
+                    if (gpu.isAllocatable()) {
                         nodeAvail++;
                         clusterAvailable++;
                     }
                 }
-                node.setAvailableGpus(nodeAvail);
-                if (node.isHealthy()) {
+
+                node.setGpuCount(gpus.size());
+                node.setAvailableGpus(nodeCanServe ? nodeAvail : 0);
+                if (nodeCanServe) {
                     healthyNodeCount++;
                 }
                 nodeRepository.save(node);
@@ -89,28 +103,28 @@ public class CapacityInventoryService {
             cluster.setTotalGpus(clusterTotal);
             cluster.setAvailableGpus(clusterAvailable);
             clusterRepository.save(cluster);
-
-            totalGpus += clusterTotal;
-            availableGpus += clusterAvailable;
         }
 
-        double utilizationPct = totalGpus > 0
-                ? Math.round(((double) (totalGpus - availableGpus) / totalGpus) * 10000.0) / 100.0
-                : 0.0;
+        CapacityAggregator.AggregatedCapacity aggregated = capacityAggregator.aggregate(matchingClusters);
 
         CapacitySnapshot snapshot = new CapacitySnapshot();
         snapshot.setRegionCode(normalizedRegion);
         snapshot.setGpuModel(normalizedModel);
-        snapshot.setTotalGpus(totalGpus);
-        snapshot.setAvailableGpus(availableGpus);
+        snapshot.setTotalGpus(aggregated.totalGpus());
+        snapshot.setAvailableGpus(aggregated.availableGpus());
         snapshot.setReservedGpus(reservedGpus);
         snapshot.setUnhealthyGpus(unhealthyGpus);
-        snapshot.setUtilizationPct(utilizationPct);
+        snapshot.setUtilizationPct(aggregated.utilizationPct());
         snapshot.setCapturedAt(Instant.now());
 
         CapacitySnapshot saved = capacityRepository.save(snapshot);
         if (eventPublisher != null) {
-            eventPublisher.publishCapacityUpdated(normalizedRegion, normalizedModel, totalGpus, availableGpus);
+            eventPublisher.publishCapacityUpdated(
+                    normalizedRegion,
+                    normalizedModel,
+                    saved.getTotalGpus(),
+                    saved.getAvailableGpus()
+            );
         }
         return saved;
     }

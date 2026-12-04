@@ -13,9 +13,11 @@ public interface GpuRepository extends JpaRepository<GpuDevice, UUID> {
 
     List<GpuDevice> findByNodeIdOrderByDeviceIndexAsc(UUID nodeId);
 
+    Optional<GpuDevice> findByNodeIdAndDeviceIndex(UUID nodeId, int deviceIndex);
+
     List<GpuDevice> findByClusterId(UUID clusterId);
 
     List<GpuDevice> findByGpuModelIgnoreCase(String gpuModel);
 
-    Optional<GpuDevice> findByGpuUuid(String gpuUuid);
+    Optional<GpuDevice> findByGpuUuidIgnoreCase(String gpuUuid);
 }

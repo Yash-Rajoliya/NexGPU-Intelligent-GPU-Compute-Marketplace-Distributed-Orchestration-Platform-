@@ -4,6 +4,7 @@ import com.dgcm.capacity.domain.ProviderCluster;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Objects;
 
 @Component
 public class CapacityAggregator {
@@ -21,13 +22,33 @@ public class CapacityAggregator {
         if (clusters == null || clusters.isEmpty()) {
             return new AggregatedCapacity(0, 0, 0, 0, 0, 0.0);
         }
-        int totalNodes = clusters.stream().mapToInt(ProviderCluster::getTotalNodes).sum();
-        int healthyNodes = clusters.stream().mapToInt(ProviderCluster::getHealthyNodes).sum();
-        int totalGpus = clusters.stream().mapToInt(ProviderCluster::getTotalGpus).sum();
-        int availableGpus = clusters.stream().mapToInt(ProviderCluster::getAvailableGpus).sum();
+
+        List<ProviderCluster> activeClusters = clusters.stream()
+                .filter(Objects::nonNull)
+                .filter(c -> !"DECOMMISSIONED".equalsIgnoreCase(c.getStatus()))
+                .toList();
+
+        if (activeClusters.isEmpty()) {
+            return new AggregatedCapacity(0, 0, 0, 0, 0, 0.0);
+        }
+
+        int totalNodes = activeClusters.stream().mapToInt(c -> Math.max(0, c.getTotalNodes())).sum();
+        int healthyNodes = activeClusters.stream().mapToInt(c -> Math.max(0, c.getHealthyNodes())).sum();
+        int totalGpus = activeClusters.stream().mapToInt(c -> Math.max(0, c.getTotalGpus())).sum();
+        int availableGpus = activeClusters.stream().mapToInt(c -> Math.max(0, c.getAvailableGpus())).sum();
+        int clampedAvailable = Math.min(totalGpus, availableGpus);
+
         double utilization = totalGpus > 0
-                ? Math.round(((double) (totalGpus - availableGpus) / totalGpus) * 10000.0) / 100.0
+                ? Math.round(((double) (totalGpus - clampedAvailable) / totalGpus) * 10000.0) / 100.0
                 : 0.0;
-        return new AggregatedCapacity(clusters.size(), totalNodes, healthyNodes, totalGpus, availableGpus, utilization);
+
+        return new AggregatedCapacity(
+                activeClusters.size(),
+                totalNodes,
+                healthyNodes,
+                totalGpus,
+                clampedAvailable,
+                utilization
+        );
     }
 }

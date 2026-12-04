@@ -8,8 +8,10 @@ import com.dgcm.capacity.repository.NodeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,32 +38,54 @@ public class GpuInventoryService {
 
         GpuType resolvedType = GpuType.fromModel(gpuModel != null && !gpuModel.isBlank() ? gpuModel : node.getGpuModel());
         long effectiveMemory = (memoryMb != null && memoryMb > 0) ? memoryMb : resolvedType.getDefaultMemoryMb();
-        int existingCount = gpuRepository.findByNodeIdOrderByDeviceIndexAsc(nodeId).size();
+        List<GpuDevice> existingDevices = gpuRepository.findByNodeIdOrderByDeviceIndexAsc(nodeId);
+        int nextIndex = existingDevices.stream()
+                .mapToInt(GpuDevice::getDeviceIndex)
+                .max()
+                .orElse(-1) + 1;
 
-        List<GpuDevice> created = new ArrayList<>();
+        Instant now = Instant.now();
+        List<GpuDevice> discovered = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            GpuDevice gpu = new GpuDevice();
+            int candidateIndex = nextIndex + i;
+            String candidateUuid = "GPU-" + nodeId + "-" + candidateIndex;
+            GpuDevice gpu = gpuRepository.findByGpuUuidIgnoreCase(candidateUuid)
+                    .or(() -> gpuRepository.findByNodeIdAndDeviceIndex(nodeId, candidateIndex))
+                    .orElseGet(GpuDevice::new);
+
             gpu.setNodeId(node.getId());
             gpu.setClusterId(node.getClusterId());
             gpu.setProviderId(node.getProviderId());
-            gpu.setDeviceIndex(existingCount + i);
-            gpu.setGpuUuid("GPU-" + UUID.randomUUID());
+            gpu.setDeviceIndex(candidateIndex);
+            if (gpu.getGpuUuid() == null || gpu.getGpuUuid().isBlank()) {
+                gpu.setGpuUuid(candidateUuid.toUpperCase(Locale.ROOT));
+            }
             gpu.setGpuModel(resolvedType.getModelCode());
             gpu.setMemoryMb(effectiveMemory);
-            gpu.setAllocationState("AVAILABLE");
-            gpu.setHealthState("HEALTHY");
-            created.add(gpuRepository.save(gpu));
+            if (gpu.getAllocationState() == null || gpu.getAllocationState().isBlank()) {
+                gpu.setAllocationState("AVAILABLE");
+            }
+            if (gpu.getHealthState() == null || gpu.getHealthState().isBlank()) {
+                gpu.setHealthState("HEALTHY");
+            }
+            gpu.setLastSeenAt(now);
+            discovered.add(gpuRepository.save(gpu));
         }
 
-        int totalGpus = existingCount + count;
-        long availableGpus = gpuRepository.findByNodeIdOrderByDeviceIndexAsc(nodeId).stream()
-                .filter(GpuDevice::isAllocatable)
-                .count();
-        node.setGpuCount(totalGpus);
-        node.setAvailableGpus((int) availableGpus);
-        nodeRepository.save(node);
+        reconcileNodeCounts(node);
+        return discovered;
+    }
 
-        return created;
+    @Transactional
+    public void reconcileNodeCounts(ComputeNode node) {
+        List<GpuDevice> allOnNode = gpuRepository.findByNodeIdOrderByDeviceIndexAsc(node.getId());
+        int totalCount = allOnNode.size();
+        int availableCount = (int) allOnNode.stream()
+                .filter(g -> g.isAllocatable() && node.isHealthy())
+                .count();
+        node.setGpuCount(totalCount);
+        node.setAvailableGpus(availableCount);
+        nodeRepository.save(node);
     }
 
     @Transactional(readOnly = true)
@@ -76,20 +100,37 @@ public class GpuInventoryService {
     public GpuDevice reserveGpu(UUID gpuId, UUID workloadId) {
         GpuDevice gpu = gpuRepository.findById(gpuId)
                 .orElseThrow(() -> new NoSuchElementException("GPU not found: " + gpuId));
+        if (workloadId != null && workloadId.equals(gpu.getReservedWorkloadId())
+                && "RESERVED".equalsIgnoreCase(gpu.getAllocationState())) {
+            return gpu;
+        }
         if (!gpu.isAllocatable()) {
             throw new IllegalStateException("GPU is not allocatable: " + gpuId);
         }
+        ComputeNode node = nodeRepository.findById(gpu.getNodeId()).orElse(null);
+        if (node != null && !node.isHealthy()) {
+            throw new IllegalStateException("Cannot reserve GPU on unhealthy node: " + node.getId());
+        }
         gpu.setAllocationState("RESERVED");
         gpu.setReservedWorkloadId(workloadId);
-        return gpuRepository.save(gpu);
+        GpuDevice saved = gpuRepository.save(gpu);
+        if (node != null) {
+            reconcileNodeCounts(node);
+        }
+        return saved;
     }
 
     @Transactional
     public GpuDevice releaseGpu(UUID gpuId) {
         GpuDevice gpu = gpuRepository.findById(gpuId)
                 .orElseThrow(() -> new NoSuchElementException("GPU not found: " + gpuId));
+        if ("AVAILABLE".equalsIgnoreCase(gpu.getAllocationState()) && gpu.getReservedWorkloadId() == null) {
+            return gpu;
+        }
         gpu.setAllocationState("AVAILABLE");
         gpu.setReservedWorkloadId(null);
-        return gpuRepository.save(gpu);
+        GpuDevice saved = gpuRepository.save(gpu);
+        nodeRepository.findById(gpu.getNodeId()).ifPresent(this::reconcileNodeCounts);
+        return saved;
     }
 }

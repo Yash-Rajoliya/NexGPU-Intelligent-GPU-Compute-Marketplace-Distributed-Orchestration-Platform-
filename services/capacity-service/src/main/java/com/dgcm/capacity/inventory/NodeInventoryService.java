@@ -39,21 +39,43 @@ public class NodeInventoryService {
         ProviderCluster cluster = clusterRepository.findById(clusterId)
                 .orElseThrow(() -> new NoSuchElementException("Cluster not found: " + clusterId));
 
-        ComputeNode node = new ComputeNode();
+        String resolvedName = (nodeName != null && !nodeName.isBlank())
+                ? nodeName.trim()
+                : "node-" + UUID.randomUUID().toString().substring(0, 8);
+        String resolvedRegion = (regionCode != null && !regionCode.isBlank())
+                ? regionCode.trim().toLowerCase(Locale.ROOT)
+                : cluster.getRegionCode();
+        String resolvedModel = (gpuModel != null && !gpuModel.isBlank())
+                ? gpuModel.trim()
+                : cluster.getGpuModel();
+
+        ComputeNode node = nodeRepository.findByClusterIdAndNodeNameIgnoreCase(clusterId, resolvedName)
+                .orElseGet(ComputeNode::new);
+
         node.setClusterId(cluster.getId());
         node.setProviderId(cluster.getProviderId());
-        node.setNodeName(nodeName != null && !nodeName.isBlank() ? nodeName.trim() : "node-" + UUID.randomUUID().toString().substring(0, 8));
-        node.setRegionCode(regionCode != null && !regionCode.isBlank()
-                ? regionCode.trim().toLowerCase(Locale.ROOT)
-                : cluster.getRegionCode());
-        node.setGpuModel(gpuModel != null && !gpuModel.isBlank() ? gpuModel.trim() : cluster.getGpuModel());
-        node.setGpuCount(Math.max(0, gpuCount));
-        node.setAvailableGpus(Math.max(0, gpuCount));
-        node.setCpuCores(Math.max(1, cpuCores));
-        node.setMemoryMb(Math.max(512L, memoryMb));
-        node.setHealthStatus("HEALTHY");
-        node.setHealthScore(100.0);
-        node.setAllocatable(true);
+        node.setNodeName(resolvedName);
+        node.setRegionCode(resolvedRegion);
+        node.setGpuModel(resolvedModel);
+        if (gpuCount > 0) {
+            node.setGpuCount(gpuCount);
+            node.setAvailableGpus(Math.min(node.getAvailableGpus() > 0 ? node.getAvailableGpus() : gpuCount, gpuCount));
+        }
+        if (cpuCores > 0) {
+            node.setCpuCores(cpuCores);
+        } else if (node.getCpuCores() <= 0) {
+            node.setCpuCores(1);
+        }
+        if (memoryMb > 0) {
+            node.setMemoryMb(memoryMb);
+        } else if (node.getMemoryMb() <= 0) {
+            node.setMemoryMb(512L);
+        }
+        if (node.getHealthStatus() == null || node.getHealthStatus().isBlank()) {
+            node.setHealthStatus("HEALTHY");
+            node.setHealthScore(100.0);
+            node.setAllocatable(true);
+        }
         node.setLastHeartbeatAt(Instant.now());
 
         return nodeRepository.save(node);

@@ -9,13 +9,19 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
 @Table(
     name = "gpu_devices",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_gpus_node_device_index", columnNames = {"node_id", "device_index"})
+    },
     indexes = {
         @Index(name = "idx_gpus_node_id", columnList = "node_id"),
         @Index(name = "idx_gpus_model_state", columnList = "gpu_model, allocation_state, health_state")
@@ -66,15 +72,44 @@ public class GpuDevice {
     @Column(name = "reserved_workload_id")
     private UUID reservedWorkloadId;
 
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @PrePersist
     void onCreate() {
+        if (gpuUuid != null && !gpuUuid.isBlank()) {
+            gpuUuid = gpuUuid.trim().toUpperCase(Locale.ROOT);
+        }
+        if (gpuModel != null) {
+            gpuModel = gpuModel.trim();
+        }
+        if (allocationState == null || allocationState.isBlank()) {
+            allocationState = "AVAILABLE";
+        } else {
+            allocationState = allocationState.trim().toUpperCase(Locale.ROOT);
+        }
+        if (healthState == null || healthState.isBlank()) {
+            healthState = "HEALTHY";
+        } else {
+            healthState = healthState.trim().toUpperCase(Locale.ROOT);
+        }
+        if (eccErrors == null) {
+            eccErrors = 0L;
+        }
         Instant now = Instant.now();
+        if (lastSeenAt == null) {
+            lastSeenAt = now;
+        }
         if (createdAt == null) {
             createdAt = now;
         }
@@ -83,11 +118,27 @@ public class GpuDevice {
 
     @PreUpdate
     void onUpdate() {
+        if (gpuUuid != null && !gpuUuid.isBlank()) {
+            gpuUuid = gpuUuid.trim().toUpperCase(Locale.ROOT);
+        }
+        if (allocationState != null && !allocationState.isBlank()) {
+            allocationState = allocationState.trim().toUpperCase(Locale.ROOT);
+        }
+        if (healthState != null && !healthState.isBlank()) {
+            healthState = healthState.trim().toUpperCase(Locale.ROOT);
+        }
+        if (eccErrors == null) {
+            eccErrors = 0L;
+        }
         updatedAt = Instant.now();
     }
 
+    public boolean isHealthy() {
+        return "HEALTHY".equalsIgnoreCase(healthState);
+    }
+
     public boolean isAllocatable() {
-        return "AVAILABLE".equalsIgnoreCase(allocationState) && "HEALTHY".equalsIgnoreCase(healthState);
+        return "AVAILABLE".equalsIgnoreCase(allocationState) && isHealthy();
     }
 
     public UUID getId() {
@@ -146,12 +197,20 @@ public class GpuDevice {
         return reservedWorkloadId;
     }
 
+    public Instant getLastSeenAt() {
+        return lastSeenAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public void setId(UUID id) {
@@ -208,5 +267,9 @@ public class GpuDevice {
 
     public void setReservedWorkloadId(UUID reservedWorkloadId) {
         this.reservedWorkloadId = reservedWorkloadId;
+    }
+
+    public void setLastSeenAt(Instant lastSeenAt) {
+        this.lastSeenAt = lastSeenAt;
     }
 }

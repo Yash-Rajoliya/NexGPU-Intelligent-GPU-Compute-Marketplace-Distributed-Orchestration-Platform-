@@ -9,6 +9,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.Locale;
@@ -64,6 +65,10 @@ public class ProviderCluster {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
     @PrePersist
     void onCreate() {
         if (clusterKey != null) {
@@ -71,6 +76,11 @@ public class ProviderCluster {
         }
         if (regionCode != null) {
             regionCode = regionCode.trim().toLowerCase(Locale.ROOT);
+        }
+        if (status == null || status.isBlank()) {
+            status = "ACTIVE";
+        } else {
+            status = status.trim().toUpperCase(Locale.ROOT);
         }
         Instant now = Instant.now();
         if (createdAt == null) {
@@ -81,6 +91,12 @@ public class ProviderCluster {
 
     @PreUpdate
     void onUpdate() {
+        if (regionCode != null) {
+            regionCode = regionCode.trim().toLowerCase(Locale.ROOT);
+        }
+        if (status != null && !status.isBlank()) {
+            status = status.trim().toUpperCase(Locale.ROOT);
+        }
         updatedAt = Instant.now();
     }
 
@@ -136,6 +152,10 @@ public class ProviderCluster {
         return updatedAt;
     }
 
+    public long getVersion() {
+        return version;
+    }
+
     public void setId(UUID id) {
         this.id = id;
     }
@@ -161,19 +181,19 @@ public class ProviderCluster {
     }
 
     public void setTotalNodes(int totalNodes) {
-        this.totalNodes = totalNodes;
+        this.totalNodes = Math.max(0, totalNodes);
     }
 
     public void setHealthyNodes(int healthyNodes) {
-        this.healthyNodes = healthyNodes;
+        this.healthyNodes = Math.max(0, healthyNodes);
     }
 
     public void setTotalGpus(int totalGpus) {
-        this.totalGpus = totalGpus;
+        this.totalGpus = Math.max(0, totalGpus);
     }
 
     public void setAvailableGpus(int availableGpus) {
-        this.availableGpus = availableGpus;
+        this.availableGpus = Math.max(0, availableGpus);
     }
 
     public void setStatus(String status) {
