@@ -11,12 +11,20 @@ class BatchPredictor:
 
     def predict_batch(
         self,
-        items: list[dict[str, Any]],
+        items: list[dict[str, Any]] | None,
         confidence_level: float | None = None,
     ) -> list[dict[str, Any]]:
+        if not isinstance(items, list) or len(items) == 0:
+            return []
+
         results: list[dict[str, Any]] = []
-        for item in items:
-            res = self.single_predictor.predict(item, confidence_level=confidence_level)
+        for idx, item in enumerate(items):
+            safe_item = (
+                item if isinstance(item, dict) else {"workload_id": f"batch-item-{idx}"}
+            )
+            res = self.single_predictor.predict(
+                safe_item, confidence_level=confidence_level
+            )
             results.append(
                 {
                     "workload_id": res.workload_id,
@@ -25,6 +33,7 @@ class BatchPredictor:
                     "duration": res.duration,
                     "failure": res.failure,
                     "confidence_intervals": res.confidence_intervals,
+                    "fallback_used": res.fallback_used,
                 }
             )
         return results

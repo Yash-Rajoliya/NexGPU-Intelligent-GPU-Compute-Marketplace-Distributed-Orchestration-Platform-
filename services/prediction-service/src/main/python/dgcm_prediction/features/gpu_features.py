@@ -31,19 +31,101 @@ class GpuFeatureVector:
     thermal_stress_ratio: float
 
 
-def extract_gpu_features(payload: dict[str, Any]) -> GpuFeatureVector:
-    model = str(payload.get("gpu_model", "H100-SXM5")).strip().upper()
+def _safe_float(
+    value: Any,
+    default: float,
+    min_val: float | None = None,
+    max_val: float | None = None,
+) -> float:
+    if value is None:
+        result = default
+    else:
+        try:
+            result = float(value)
+            if result != result or result in (float("inf"), float("-inf")):
+                result = default
+        except (TypeError, ValueError):
+            result = default
+    if min_val is not None:
+        result = max(min_val, result)
+    if max_val is not None:
+        result = min(max_val, result)
+    return result
+
+
+def _safe_int(
+    value: Any,
+    default: int,
+    min_val: int | None = None,
+    max_val: int | None = None,
+) -> int:
+    if value is None:
+        result = default
+    else:
+        try:
+            result = int(float(value))
+        except (TypeError, ValueError):
+            result = default
+    if min_val is not None:
+        result = max(min_val, result)
+    if max_val is not None:
+        result = min(max_val, result)
+    return result
+
+
+def extract_gpu_features(payload: dict[str, Any] | None) -> GpuFeatureVector:
+    data = payload if isinstance(payload, dict) else {}
+    telemetry = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
+
+    raw_model = data.get("gpu_model") or telemetry.get("gpu_model")
+    model = (
+        str(raw_model).strip().upper()
+        if raw_model is not None and str(raw_model).strip()
+        else "H100-SXM5"
+    )
+    model = model.replace("_", "-")
+
     vram_mb, tflops, bw_gbps, thermal_cap = _GPU_SPECS.get(
         model, (81920.0, 500.0, 2000.0, 85.0)
     )
-    if payload.get("gpu_memory_mb"):
-        vram_mb = float(payload["gpu_memory_mb"])
 
-    temp_c = float(payload.get("temperature_celsius", 58.0))
-    power_ratio = max(0.0, min(1.25, float(payload.get("power_utilization_ratio", 0.65))))
-    ecc_errors = max(0, int(payload.get("ecc_errors", 0)))
-    health_score = max(0.0, min(100.0, float(payload.get("health_score", 98.0))))
-    thermal_stress = max(0.0, round(temp_c / thermal_cap, 4))
+    override_vram = (
+        data.get("gpu_memory_mb")
+        if data.get("gpu_memory_mb") is not None
+        else telemetry.get("gpu_memory_mb")
+    )
+    if override_vram is not None:
+        vram_mb = _safe_float(override_vram, vram_mb, min_val=1024.0, max_val=1_048_576.0)
+
+    raw_temp = (
+        data.get("temperature_celsius")
+        if data.get("temperature_celsius") is not None
+        else telemetry.get("temperature_celsius")
+    )
+    temp_c = _safe_float(raw_temp, 58.0, min_val=0.0, max_val=130.0)
+
+    raw_power = (
+        data.get("power_utilization_ratio")
+        if data.get("power_utilization_ratio") is not None
+        else telemetry.get("power_utilization_ratio")
+    )
+    power_ratio = _safe_float(raw_power, 0.65, min_val=0.0, max_val=1.25)
+
+    raw_ecc = (
+        data.get("ecc_errors")
+        if data.get("ecc_errors") is not None
+        else telemetry.get("ecc_errors")
+    )
+    ecc_errors = _safe_int(raw_ecc, 0, min_val=0, max_val=1_000_000)
+
+    raw_health = (
+        data.get("health_score")
+        if data.get("health_score") is not None
+        else telemetry.get("health_score")
+    )
+    health_score = _safe_float(raw_health, 98.0, min_val=0.0, max_val=100.0)
+
+    thermal_stress = max(0.0, round(temp_c / max(1.0, thermal_cap), 4))
 
     return GpuFeatureVector(
         gpu_model=model,

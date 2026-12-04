@@ -18,7 +18,7 @@ class FailurePrediction:
 
 class FailureModel:
     model_name = "gpu-failure"
-    version = "v1.0.0"
+    version = "v1.0.1"
 
     def predict(
         self,
@@ -27,11 +27,18 @@ class FailureModel:
         history: HistoricalFeatureVector,
         memory_pred: GpuMemoryPrediction,
     ) -> FailurePrediction:
-        health_penalty = max(0.0, (100.0 - gpu.health_score) / 100.0) * 0.45
-        ecc_penalty = min(0.35, gpu.ecc_errors * 0.05)
-        thermal_penalty = max(0.0, gpu.thermal_stress_ratio - 0.75) * 0.60
-        mem_penalty = memory_pred.oom_risk_score * 0.35
-        hist_penalty = history.historical_failure_rate * 0.25
+        _ = workload
+        health_score = max(0.0, min(100.0, float(gpu.health_score)))
+        ecc_errors = max(0, int(gpu.ecc_errors))
+        thermal_stress = max(0.0, float(gpu.thermal_stress_ratio))
+        oom_risk = max(0.0, min(1.0, float(memory_pred.oom_risk_score)))
+        hist_fail = max(0.0, min(1.0, float(history.historical_failure_rate)))
+
+        health_penalty = ((100.0 - health_score) / 100.0) * 0.45
+        ecc_penalty = min(0.35, ecc_errors * 0.05)
+        thermal_penalty = max(0.0, thermal_stress - 0.75) * 0.60
+        mem_penalty = oom_risk * 0.35
+        hist_penalty = hist_fail * 0.25
 
         factors = {
             "HARDWARE_HEALTH": health_penalty,
