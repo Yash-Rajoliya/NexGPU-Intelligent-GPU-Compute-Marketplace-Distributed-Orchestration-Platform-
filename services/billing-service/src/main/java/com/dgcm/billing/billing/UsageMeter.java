@@ -7,10 +7,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -56,16 +61,15 @@ public class UsageMeter {
             throw new IllegalArgumentException("windowEnd must not precede windowStart");
         }
 
-        String idemKey = (cmd.idempotencyKey() != null && !cmd.idempotencyKey().isBlank())
-                ? cmd.idempotencyKey().trim()
-                : cmd.workloadId() + ":" + cmd.windowStart().toEpochMilli() + ":" + cmd.windowEnd().toEpochMilli();
+        String idemKey = resolveCanonicalIdempotencyKey(cmd);
 
-        var existing = usageRepository.findByIdempotencyKey(idemKey);
+        Optional<UsageRecord> existing = usageRepository.findByIdempotencyKey(idemKey);
         if (existing.isPresent()) {
+            // Replay-safe return without re-emitting duplicate metering events
             return existing.get();
         }
 
-        long durationSeconds = Duration.between(cmd.windowStart(), cmd.windowEnd()).getSeconds();
+        long durationSeconds = Math.max(0L, Duration.between(cmd.windowStart(), cmd.windowEnd()).getSeconds());
         String model = (cmd.gpuModel() != null && !cmd.gpuModel().isBlank()) ? cmd.gpuModel().trim() : "H100-SXM5";
         CostCalculator.CostBreakdown breakdown = costCalculator.calculate(
                 cmd.gpuCount(),
@@ -86,8 +90,8 @@ public class UsageMeter {
         record.setGpuHours(breakdown.gpuHours());
         record.setUnitRatePerGpuHour(breakdown.unitRatePerGpuHour());
         record.setComputedCost(breakdown.totalCost());
-        record.setCurrency(cmd.currency() != null ? cmd.currency() : "USD");
-        record.setPricingTier(cmd.pricingTier() != null ? cmd.pricingTier() : "ON_DEMAND");
+        record.setCurrency(cmd.currency() != null && !cmd.currency().isBlank() ? cmd.currency().trim().toUpperCase() : "USD");
+        record.setPricingTier(cmd.pricingTier() != null && !cmd.pricingTier().isBlank() ? cmd.pricingTier().trim().toUpperCase() : "ON_DEMAND");
         record.setWindowStart(cmd.windowStart());
         record.setWindowEnd(cmd.windowEnd());
         record.setBilled(false);
@@ -97,6 +101,20 @@ public class UsageMeter {
             eventPublisher.publishUsageMetered(saved);
         }
         return saved;
+    }
+
+    private String resolveCanonicalIdempotencyKey(MeterUsageCommand cmd) {
+        if (cmd.idempotencyKey() != null && !cmd.idempotencyKey().isBlank()) {
+            return cmd.idempotencyKey().trim();
+        }
+        String canonical = cmd.tenantId() + "|" + cmd.workloadId() + "|"
+                + cmd.windowStart().toEpochMilli() + "|" + cmd.windowEnd().toEpochMilli() + "|" + cmd.gpuCount();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return "sha256:" + HexFormat.of().formatHex(digest.digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            return canonical;
+        }
     }
 
     @Transactional(readOnly = true)

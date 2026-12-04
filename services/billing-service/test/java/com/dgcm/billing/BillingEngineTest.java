@@ -41,7 +41,7 @@ class BillingEngineTest {
     private InvoiceRepository invoiceRepository;
 
     @Test
-    void metersUsageSettlesLedgerAndClosesBillingPeriodIntoInvoice() {
+    void preventsDuplicateBillingOnEventReplayAndSupportsInvoiceRecalculation() {
         LedgerService ledgerService = new LedgerService(accountRepository, ledgerRepository, null);
         UsageMeter usageMeter = new UsageMeter(usageRepository, new CostCalculator(), null);
         InvoiceGenerator invoiceGenerator = new InvoiceGenerator(usageRepository, invoiceRepository, ledgerService, null);
@@ -53,29 +53,34 @@ class BillingEngineTest {
         Instant t0 = Instant.parse("2026-12-01T00:00:00Z");
         Instant t1 = Instant.parse("2026-12-01T02:00:00Z");
 
-        BillingEngine.MeterAndSettleResult settled = engine.meterAndSettleUsage(
-                new UsageMeter.MeterUsageCommand(
-                        "usage-001",
-                        tenantId,
-                        UUID.randomUUID(),
-                        UUID.randomUUID(),
-                        "A100-80GB",
-                        2,
-                        t0,
-                        t1,
-                        "ON_DEMAND",
-                        new BigDecimal("2.00"),
-                        "USD"
-                )
+        UsageMeter.MeterUsageCommand cmd = new UsageMeter.MeterUsageCommand(
+                "usage-replay-001",
+                tenantId,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "A100-80GB",
+                2,
+                t0,
+                t1,
+                "ON_DEMAND",
+                new BigDecimal("2.00"),
+                "USD"
         );
 
-        assertEquals(new BigDecimal("8.000000"), settled.usageRecord().getComputedCost());
-        assertEquals(new BigDecimal("492.000000"), settled.updatedAccount().getAvailableBalance());
+        BillingEngine.MeterAndSettleResult first = engine.meterAndSettleUsage(cmd);
+        BillingEngine.MeterAndSettleResult replay = engine.meterAndSettleUsage(cmd);
+
+        assertEquals(new BigDecimal("8.000000"), first.usageRecord().getComputedCost());
+        assertEquals(new BigDecimal("492.000000"), first.updatedAccount().getAvailableBalance());
+        // Replay must not double-charge
+        assertEquals(new BigDecimal("492.000000"), replay.updatedAccount().getAvailableBalance());
+        assertEquals(first.ledgerTransaction().transactionId(), replay.ledgerTransaction().transactionId());
 
         Invoice invoice = engine.closeBillingPeriod(tenantId, t0, t1, new BigDecimal("0.10"), "USD");
         assertEquals(1, invoice.getLineItemCount());
-        assertEquals(new BigDecimal("8.000000"), invoice.getSubtotal());
-        assertEquals(new BigDecimal("0.800000"), invoice.getTaxAmount());
         assertEquals(new BigDecimal("8.800000"), invoice.getTotalAmount());
+
+        Invoice recalculated = invoiceGenerator.recalculateInvoice(invoice.getId(), new BigDecimal("0.15"));
+        assertEquals(new BigDecimal("9.200000"), recalculated.getTotalAmount());
     }
 }

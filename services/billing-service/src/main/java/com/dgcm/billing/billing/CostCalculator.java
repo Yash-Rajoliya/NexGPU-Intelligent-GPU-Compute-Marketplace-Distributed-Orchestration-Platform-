@@ -11,6 +11,8 @@ import java.util.Map;
 public class CostCalculator {
 
     private static final BigDecimal SECONDS_PER_HOUR = new BigDecimal("3600");
+    private static final int CALC_SCALE = 8;
+    private static final int MONEY_SCALE = 6;
 
     private static final Map<String, BigDecimal> DEFAULT_RATES_USD = Map.of(
             "H100-SXM5", new BigDecimal("3.490000"),
@@ -31,7 +33,7 @@ public class CostCalculator {
 
     public BigDecimal resolveHourlyRate(String gpuModel, String pricingTier, BigDecimal overrideRate) {
         if (overrideRate != null && overrideRate.compareTo(BigDecimal.ZERO) > 0) {
-            return overrideRate.setScale(6, RoundingMode.HALF_UP);
+            return overrideRate.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
         }
         String normalizedModel = gpuModel != null ? gpuModel.trim().toUpperCase(Locale.ROOT) : "H100-SXM5";
         BigDecimal base = DEFAULT_RATES_USD.getOrDefault(normalizedModel, new BigDecimal("2.000000"));
@@ -42,7 +44,9 @@ public class CostCalculator {
             case "RESERVED_3Y" -> new BigDecimal("0.55");
             default -> BigDecimal.ONE;
         };
-        return base.multiply(multiplier).setScale(6, RoundingMode.HALF_UP);
+        // Keep full intermediate precision before rounding to billing scale
+        return base.multiply(multiplier).setScale(CALC_SCALE, RoundingMode.HALF_UP)
+                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     public CostBreakdown calculate(
@@ -58,10 +62,20 @@ public class CostCalculator {
         if (durationSeconds < 0) {
             throw new IllegalArgumentException("durationSeconds cannot be negative");
         }
-        BigDecimal gpuHours = BigDecimal.valueOf((long) gpuCount * durationSeconds)
-                .divide(SECONDS_PER_HOUR, 6, RoundingMode.HALF_UP);
+        if (durationSeconds == 0) {
+            BigDecimal zero = BigDecimal.ZERO.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+            BigDecimal rate = resolveHourlyRate(gpuModel, pricingTier, overrideRate);
+            return new CostBreakdown(zero, rate, zero);
+        }
+
+        // Preserve intermediate precision during multiplication/division, round once at final monetary output
+        BigDecimal gpuHoursExact = BigDecimal.valueOf((long) gpuCount)
+                .multiply(BigDecimal.valueOf(durationSeconds))
+                .divide(SECONDS_PER_HOUR, CALC_SCALE, RoundingMode.HALF_UP);
+        BigDecimal gpuHours = gpuHoursExact.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+
         BigDecimal rate = resolveHourlyRate(gpuModel, pricingTier, overrideRate);
-        BigDecimal cost = gpuHours.multiply(rate).setScale(6, RoundingMode.HALF_UP);
+        BigDecimal cost = gpuHoursExact.multiply(rate).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
         return new CostBreakdown(gpuHours, rate, cost);
     }
 }

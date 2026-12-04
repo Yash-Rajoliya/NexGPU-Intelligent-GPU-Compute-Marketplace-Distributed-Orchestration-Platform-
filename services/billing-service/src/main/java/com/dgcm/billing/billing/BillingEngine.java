@@ -38,12 +38,15 @@ public class BillingEngine {
     @Transactional
     public MeterAndSettleResult meterAndSettleUsage(UsageMeter.MeterUsageCommand command) {
         UsageRecord usage = usageMeter.recordUsage(command);
+        String chargeRef = "usage:" + usage.getIdempotencyKey();
+
         Transaction tx = null;
         if (usage.getComputedCost().compareTo(BigDecimal.ZERO) > 0) {
+            // debitUsageCharge is idempotent on (tenantId, chargeRef) across event replays
             tx = ledgerService.debitUsageCharge(
                     usage.getTenantId(),
                     usage.getCurrency(),
-                    "usage:" + usage.getIdempotencyKey(),
+                    chargeRef,
                     usage.getComputedCost(),
                     "GPU usage charge for workload " + usage.getWorkloadId()
                             + " (" + usage.getGpuCount() + "x " + usage.getGpuModel() + ")"

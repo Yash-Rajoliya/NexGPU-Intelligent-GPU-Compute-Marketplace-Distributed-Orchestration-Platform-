@@ -50,7 +50,7 @@ public class LedgerService {
     }
 
     @Transactional
-    public Transaction creditAccount(
+    public synchronized Transaction creditAccount(
             UUID tenantId,
             String currency,
             String referenceKey,
@@ -111,7 +111,7 @@ public class LedgerService {
     }
 
     @Transactional
-    public Transaction debitUsageCharge(
+    public synchronized Transaction debitUsageCharge(
             UUID tenantId,
             String currency,
             String referenceKey,
@@ -173,6 +173,21 @@ public class LedgerService {
             eventPublisher.publishLedgerPosted(tx);
         }
         return tx;
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal reconcileLedgerBalance(UUID accountId) {
+        BillingAccount account = getAccount(accountId);
+        List<LedgerEntry> entries = ledgerRepository.findByAccountIdOrderByCreatedAtDescLegIndexAsc(accountId);
+        BigDecimal net = BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        for (LedgerEntry entry : entries) {
+            if ("1010-CASH-CLEARING".equals(entry.getLedgerAccountCode()) && "DEBIT".equals(entry.getEntrySide())) {
+                net = net.add(entry.getAmount());
+            } else if ("2010-CUSTOMER-PREPAYMENT".equals(entry.getLedgerAccountCode()) && "DEBIT".equals(entry.getEntrySide())) {
+                net = net.subtract(entry.getAmount());
+            }
+        }
+        return net.setScale(6, RoundingMode.HALF_UP);
     }
 
     @Transactional(readOnly = true)

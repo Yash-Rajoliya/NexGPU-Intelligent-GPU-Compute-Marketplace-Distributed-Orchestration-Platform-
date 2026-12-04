@@ -42,7 +42,7 @@ public class InvoiceGenerator {
     }
 
     @Transactional
-    public Invoice generateInvoice(
+    public synchronized Invoice generateInvoice(
             UUID tenantId,
             Instant periodStart,
             Instant periodEnd,
@@ -50,8 +50,14 @@ public class InvoiceGenerator {
             String currency
     ) {
         BillingAccount account = ledgerService.getOrCreateAccount(tenantId, currency);
+        Instant effectiveStart = periodStart != null ? periodStart : Instant.EPOCH;
+        Instant effectiveEnd = periodEnd != null ? periodEnd : Instant.now();
+
         List<UsageRecord> unbilled = usageRepository
-                .findByTenantIdAndBilledFalseAndWindowEndLessThanEqualOrderByWindowStartAsc(tenantId, periodEnd);
+                .findByTenantIdAndBilledFalseAndWindowEndLessThanEqualOrderByWindowStartAsc(tenantId, effectiveEnd)
+                .stream()
+                .filter(u -> !u.getWindowEnd().isBefore(effectiveStart))
+                .toList();
 
         BigDecimal totalGpuHours = unbilled.stream()
                 .map(UsageRecord::getGpuHours)
@@ -72,8 +78,8 @@ public class InvoiceGenerator {
         invoice.setInvoiceNumber("INV-" + INV_DATE_FMT.format(Instant.now()) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         invoice.setTenantId(tenantId);
         invoice.setAccountId(account.getId());
-        invoice.setPeriodStart(periodStart != null ? periodStart : Instant.EPOCH);
-        invoice.setPeriodEnd(periodEnd);
+        invoice.setPeriodStart(effectiveStart);
+        invoice.setPeriodEnd(effectiveEnd);
         invoice.setLineItemCount(unbilled.size());
         invoice.setTotalGpuHours(totalGpuHours);
         invoice.setSubtotal(subtotal);
@@ -87,8 +93,10 @@ public class InvoiceGenerator {
 
         Invoice saved = invoiceRepository.save(invoice);
         for (UsageRecord usage : unbilled) {
-            usage.setBilled(true);
-            usage.setInvoiceId(saved.getId());
+            if (!usage.isBilled()) {
+                usage.setBilled(true);
+                usage.setInvoiceId(saved.getId());
+            }
         }
         usageRepository.saveAll(unbilled);
 
@@ -96,6 +104,52 @@ public class InvoiceGenerator {
             eventPublisher.publishInvoiceIssued(saved);
         }
         return saved;
+    }
+
+    @Transactional
+    public synchronized Invoice recalculateInvoice(UUID invoiceId, BigDecimal taxRate) {
+        Invoice invoice = getInvoice(invoiceId);
+        if ("PAID".equalsIgnoreCase(invoice.getStatus()) || "VOID".equalsIgnoreCase(invoice.getStatus())) {
+            return invoice;
+        }
+
+        List<UsageRecord> periodRecords = usageRepository
+                .findByTenantIdAndWindowStartGreaterThanEqualAndWindowEndLessThanEqualOrderByWindowStartAsc(
+                        invoice.getTenantId(),
+                        invoice.getPeriodStart(),
+                        invoice.getPeriodEnd()
+                )
+                .stream()
+                .filter(u -> !u.isBilled() || invoiceId.equals(u.getInvoiceId()))
+                .toList();
+
+        BigDecimal totalGpuHours = periodRecords.stream()
+                .map(UsageRecord::getGpuHours)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(6, RoundingMode.HALF_UP);
+        BigDecimal subtotal = periodRecords.stream()
+                .map(UsageRecord::getComputedCost)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(6, RoundingMode.HALF_UP);
+
+        BigDecimal effectiveTaxRate = (taxRate != null && taxRate.compareTo(BigDecimal.ZERO) >= 0)
+                ? taxRate
+                : BigDecimal.ZERO;
+        BigDecimal taxAmount = subtotal.multiply(effectiveTaxRate).setScale(6, RoundingMode.HALF_UP);
+        BigDecimal totalAmount = subtotal.add(taxAmount).setScale(6, RoundingMode.HALF_UP);
+
+        invoice.setLineItemCount(periodRecords.size());
+        invoice.setTotalGpuHours(totalGpuHours);
+        invoice.setSubtotal(subtotal);
+        invoice.setTaxAmount(taxAmount);
+        invoice.setTotalAmount(totalAmount);
+
+        for (UsageRecord u : periodRecords) {
+            u.setBilled(true);
+            u.setInvoiceId(invoice.getId());
+        }
+        usageRepository.saveAll(periodRecords);
+        return invoiceRepository.save(invoice);
     }
 
     @Transactional(readOnly = true)
