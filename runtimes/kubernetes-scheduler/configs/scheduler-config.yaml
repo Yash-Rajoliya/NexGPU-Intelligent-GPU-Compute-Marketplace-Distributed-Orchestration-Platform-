@@ -1,0 +1,13 @@
+scheduler:
+  name: dgcm-gpu-scheduler
+  profile: gpu-balanced
+  queue_sort_strategy: priority_then_fifo
+  bind_timeout: 15s
+  requeue_backoff: 2s
+  max_requeue_attempts: 5
+  weights:
+    gpu_binpacking: 0.30
+    gpu_memory: 0.25
+    cost_aware: 0.20
+    topology_aware: 0.15
+    reliability_aware: 0.10

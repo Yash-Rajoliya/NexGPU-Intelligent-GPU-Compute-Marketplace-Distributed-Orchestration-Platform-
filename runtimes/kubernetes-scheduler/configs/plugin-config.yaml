@@ -1,0 +1,17 @@
+plugins:
+  gpu_binpacking:
+    enabled: true
+    prefer_high_utilization: true
+  gpu_memory:
+    enabled: true
+    headroom_ratio: 0.10
+  cost_aware:
+    enabled: true
+    default_hourly_rate_usd: 2.50
+  topology_aware:
+    enabled: true
+    prefer_nvlink_affinity: true
+  reliability_aware:
+    enabled: true
+    max_ecc_errors: 2
+    min_health_score: 0.70
