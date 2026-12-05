@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 )
@@ -11,13 +12,14 @@ import (
 type PredicateFunc func(wl WorkloadSpec, node NodeCandidate) (bool, string)
 
 type Engine struct {
-	mu         sync.RWMutex
-	name       string
-	queue      *SchedulingQueue
-	predicates []PredicateFunc
-	plugins    []WeightedPlugin
-	costFn     func(wl WorkloadSpec, node NodeCandidate) float64
-	bindings   map[string]PlacementDecision
+	mu          sync.RWMutex
+	name        string
+	queue       *SchedulingQueue
+	predicates  []PredicateFunc
+	plugins     []WeightedPlugin
+	costFn      func(wl WorkloadSpec, node NodeCandidate) float64
+	bindings    map[string]PlacementDecision
+	cycleNumber int64
 }
 
 func NewEngine(
@@ -33,11 +35,17 @@ func NewEngine(
 	if queue == nil {
 		queue = NewSchedulingQueue()
 	}
+	orderedPlugins := make([]WeightedPlugin, len(plugins))
+	copy(orderedPlugins, plugins)
+	sort.SliceStable(orderedPlugins, func(i, j int) bool {
+		return orderedPlugins[i].Weight > orderedPlugins[j].Weight
+	})
+
 	return &Engine{
 		name:       name,
 		queue:      queue,
 		predicates: predicates,
-		plugins:    plugins,
+		plugins:    orderedPlugins,
 		costFn:     costFn,
 		bindings:   make(map[string]PlacementDecision),
 	}
@@ -55,12 +63,54 @@ func (e *Engine) ScheduleOne(ctx context.Context, nodes []NodeCandidate) (Placem
 	if !ok {
 		return PlacementDecision{}, errors.New("scheduling queue is empty")
 	}
-	return e.PlaceWorkload(ctx, wl, nodes)
+
+	e.mu.Lock()
+	activeNodes := e.applyActiveBindingsLocked(nodes)
+	e.mu.Unlock()
+
+	decision, err := e.PlaceWorkload(ctx, wl, activeNodes)
+	if err != nil {
+		return PlacementDecision{}, err
+	}
+	return decision, nil
+}
+
+func (e *Engine) applyActiveBindingsLocked(nodes []NodeCandidate) []NodeCandidate {
+	cloned := make([]NodeCandidate, len(nodes))
+	for i, n := range nodes {
+		nc := n
+		nc.GPUs = make([]GPUCandidate, len(n.GPUs))
+		copy(nc.GPUs, n.GPUs)
+		cloned[i] = nc
+	}
+
+	for _, b := range e.bindings {
+		for ni := range cloned {
+			if cloned[ni].Name != b.NodeName {
+				continue
+			}
+			for _, gpuIdx := range b.SelectedGPUIdx {
+				for gi := range cloned[ni].GPUs {
+					if cloned[ni].GPUs[gi].Index == gpuIdx {
+						cloned[ni].GPUs[gi].Allocated = true
+						cloned[ni].GPUs[gi].VRAMFreeMB = 0
+					}
+				}
+			}
+		}
+	}
+	return cloned
 }
 
 func (e *Engine) PlaceWorkload(ctx context.Context, wl WorkloadSpec, nodes []NodeCandidate) (PlacementDecision, error) {
 	if ctx != nil && ctx.Err() != nil {
 		return PlacementDecision{}, ctx.Err()
+	}
+	if wl.WorkloadID == "" {
+		return PlacementDecision{}, errors.New("workload_id is required")
+	}
+	if wl.GPUCount < 0 {
+		return PlacementDecision{}, errors.New("gpu_count cannot be negative")
 	}
 
 	feasible := make([]NodeCandidate, 0, len(nodes))
@@ -100,6 +150,9 @@ func (e *Engine) PlaceWorkload(ctx context.Context, wl WorkloadSpec, nodes []Nod
 			}
 		}
 	}
+	if len(selectedIndices) < wl.GPUCount {
+		return PlacementDecision{}, fmt.Errorf("unable to select %d GPUs on node %s", wl.GPUCount, best.Node.Name)
+	}
 
 	var estCost float64
 	if e.costFn != nil {
@@ -118,10 +171,17 @@ func (e *Engine) PlaceWorkload(ctx context.Context, wl WorkloadSpec, nodes []Nod
 	}
 
 	e.mu.Lock()
+	e.cycleNumber++
 	e.bindings[wl.WorkloadID] = decision
 	e.mu.Unlock()
 
 	return decision, nil
+}
+
+func (e *Engine) ReleaseBinding(workloadID string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	delete(e.bindings, workloadID)
 }
 
 func (e *Engine) GetBinding(workloadID string) (PlacementDecision, bool) {

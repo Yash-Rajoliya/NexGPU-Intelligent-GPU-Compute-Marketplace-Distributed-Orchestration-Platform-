@@ -1,12 +1,16 @@
-package plugins
+package costaware
 
 import "github.com/dgcm/kubernetes-scheduler/pkg/scheduler"
 
-type CostAwarePlugin struct {
+type Plugin struct {
 	DefaultHourlyRateUSD float64
 }
 
-func EstimateWorkloadHourlyCost(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate, defaultRate float64) float64 {
+func (p *Plugin) Name() string {
+	return "cost-aware"
+}
+
+func EstimateHourlyCost(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate, defaultRate float64) float64 {
 	if wl.GPUCount <= 0 {
 		return 0
 	}
@@ -16,9 +20,9 @@ func EstimateWorkloadHourlyCost(wl scheduler.WorkloadSpec, node scheduler.NodeCa
 	}
 
 	var total float64
-	count := 0
+	selected := 0
 	for _, g := range node.GPUs {
-		if g.Allocated {
+		if g.Allocated || g.VRAMFreeMB < wl.MinVRAMPerGPUMB {
 			continue
 		}
 		gpuRate := g.HourlyCostUSD
@@ -26,20 +30,20 @@ func EstimateWorkloadHourlyCost(wl scheduler.WorkloadSpec, node scheduler.NodeCa
 			gpuRate = rate
 		}
 		total += gpuRate
-		count++
-		if count == wl.GPUCount {
+		selected++
+		if selected == wl.GPUCount {
 			break
 		}
 	}
-	for count < wl.GPUCount {
+	for selected < wl.GPUCount {
 		total += rate
-		count++
+		selected++
 	}
 	return total
 }
 
-func (p *CostAwarePlugin) Score(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate) float64 {
-	cost := EstimateWorkloadHourlyCost(wl, node, p.DefaultHourlyRateUSD)
+func (p *Plugin) Score(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate) float64 {
+	cost := EstimateHourlyCost(wl, node, p.DefaultHourlyRateUSD)
 	maxBudget := wl.MaxHourlyCostUSD
 	if maxBudget <= 0 {
 		maxBudget = float64(maxInt(1, wl.GPUCount)) * 5.0
@@ -49,6 +53,16 @@ func (p *CostAwarePlugin) Score(wl scheduler.WorkloadSpec, node scheduler.NodeCa
 	}
 	savings := 1.0 - (cost / maxBudget)
 	return clampScore(20.0 + (savings * 80.0))
+}
+
+func clampScore(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
 }
 
 func maxInt(a, b int) int {

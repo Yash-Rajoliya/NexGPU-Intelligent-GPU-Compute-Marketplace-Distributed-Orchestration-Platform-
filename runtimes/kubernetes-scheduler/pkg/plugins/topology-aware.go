@@ -1,12 +1,16 @@
-package plugins
+package topologyaware
 
 import "github.com/dgcm/kubernetes-scheduler/pkg/scheduler"
 
-type TopologyAwarePlugin struct {
+type Plugin struct {
 	PreferNVLinkAffinity bool
 }
 
-func (p *TopologyAwarePlugin) Score(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate) float64 {
+func (p *Plugin) Name() string {
+	return "topology-aware"
+}
+
+func (p *Plugin) Score(wl scheduler.WorkloadSpec, node scheduler.NodeCandidate) float64 {
 	if wl.GPUCount <= 1 {
 		return 100.0
 	}
@@ -36,7 +40,7 @@ func (p *TopologyAwarePlugin) Score(wl scheduler.WorkloadSpec, node scheduler.No
 	if maxSameGroup >= needed {
 		return 100.0
 	}
-	if available <= 0 {
+	if available < needed {
 		return 0.0
 	}
 
@@ -45,4 +49,14 @@ func (p *TopologyAwarePlugin) Score(wl scheduler.WorkloadSpec, node scheduler.No
 		affinityRatio = 0.5 + (0.5 * affinityRatio)
 	}
 	return clampScore(affinityRatio * 100.0)
+}
+
+func clampScore(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
 }
