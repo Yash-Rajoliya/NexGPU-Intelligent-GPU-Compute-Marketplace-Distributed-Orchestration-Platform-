@@ -1,12 +1,16 @@
 package telemetry
 
 import (
+	"sync"
+
 	"github.com/dgcm/provider-agent/internal/discovery"
 	"github.com/dgcm/provider-agent/internal/health"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 type SystemMetrics struct {
+	mu             sync.Mutex
+	lastSignatures map[string]float64
 	CPUCores       *prometheus.GaugeVec
 	MemoryTotalMB  *prometheus.GaugeVec
 	Schedulable    *prometheus.GaugeVec
@@ -15,6 +19,7 @@ type SystemMetrics struct {
 
 func NewSystemMetrics() *SystemMetrics {
 	return &SystemMetrics{
+		lastSignatures: make(map[string]float64),
 		CPUCores: prometheus.NewGaugeVec(
 			prometheus.GaugeOpts{
 				Namespace: "dgcm",
@@ -66,14 +71,29 @@ func (m *SystemMetrics) Register(reg prometheus.Registerer) {
 	)
 }
 
+func (m *SystemMetrics) setIfChanged(key string, val float64, setter func(float64)) {
+	if prev, ok := m.lastSignatures[key]; ok && prev == val {
+		return
+	}
+	m.lastSignatures[key] = val
+	setter(val)
+}
+
 func (m *SystemMetrics) Record(
 	node *discovery.NodeProfile,
 	runtimeInfo *discovery.RuntimeInfo,
 	bundle *health.DiagnosticBundle,
 ) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
 	if node != nil {
-		m.CPUCores.WithLabelValues(node.Hostname, node.Architecture).Set(float64(node.CPUCores))
-		m.MemoryTotalMB.WithLabelValues(node.Hostname, node.Architecture).Set(float64(node.MemoryTotalMB))
+		m.setIfChanged("cpu:"+node.Hostname+":"+node.Architecture, float64(node.CPUCores), func(v float64) {
+			m.CPUCores.WithLabelValues(node.Hostname, node.Architecture).Set(v)
+		})
+		m.setIfChanged("mem:"+node.Hostname+":"+node.Architecture, float64(node.MemoryTotalMB), func(v float64) {
+			m.MemoryTotalMB.WithLabelValues(node.Hostname, node.Architecture).Set(v)
+		})
 	}
 
 	hostname := "unknown-node"
@@ -89,7 +109,9 @@ func (m *SystemMetrics) Record(
 			rtVal = 1.0
 		}
 	}
-	m.RuntimeReady.WithLabelValues(hostname, rtName).Set(rtVal)
+	m.setIfChanged("rt:"+hostname+":"+rtName, rtVal, func(v float64) {
+		m.RuntimeReady.WithLabelValues(hostname, rtName).Set(v)
+	})
 
 	if bundle != nil {
 		schedVal := 0.0
@@ -100,6 +122,8 @@ func (m *SystemMetrics) Record(
 		if bundle.NodeHealth != nil {
 			status = string(bundle.NodeHealth.Status)
 		}
-		m.Schedulable.WithLabelValues(hostname, status).Set(schedVal)
+		m.setIfChanged("sched:"+hostname+":"+status, schedVal, func(v float64) {
+			m.Schedulable.WithLabelValues(hostname, status).Set(v)
+		})
 	}
 }

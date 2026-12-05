@@ -1,4 +1,3 @@
-
 package client
 
 import (
@@ -7,68 +6,56 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
-	"dgcm/provider-agent/internal/agent"
-	"dgcm/provider-agent/internal/capacity"
-	"dgcm/provider-agent/internal/logging"
+	"github.com/dgcm/provider-agent/internal/capacity"
 )
 
 type CapacityClient struct {
-	baseURL string
-	token   string
-	http    *http.Client
-	logger  *logging.Logger
+	BaseURL    string
+	HTTPClient *http.Client
 }
 
-func NewCapacityClient(cfg agent.Config, logger *logging.Logger) *CapacityClient {
+func NewCapacityClient(baseURL string) *CapacityClient {
 	return &CapacityClient{
-		baseURL: cfg.CapacityBaseURL,
-		token:   cfg.AgentToken,
-		http:    &http.Client{Timeout: cfg.HTTPTimeout},
-		logger:  logger,
+		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		HTTPClient: &http.Client{
+			Timeout: 5 * time.Second,
+		},
 	}
 }
 
-func (c *CapacityClient) ReportCapacity(ctx context.Context, snapshot capacity.Snapshot) error {
-	return c.postJSON(ctx, "/v1/capacity/report", snapshot)
-}
+func (c *CapacityClient) ReportCapacity(ctx context.Context, capSnapshot capacity.AllocatableCapacity) error {
+	if ctx != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if c.BaseURL == "" {
+		return nil
+	}
+	httpClient := c.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 5 * time.Second}
+	}
 
-func (c *CapacityClient) ReportHeartbeat(ctx context.Context, heartbeat agent.HeartbeatRequest) error {
-	return c.postJSON(ctx, "/v1/agents/heartbeat", heartbeat)
-}
-
-func (c *CapacityClient) postJSON(ctx context.Context, path string, body any) error {
-	payload, err := json.Marshal(body)
+	body, err := json.Marshal(capSnapshot)
 	if err != nil {
-		return fmt.Errorf("encode request: %w", err)
+		return err
 	}
-	req, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		c.baseURL+path,
-		bytes.NewReader(payload),
-	)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/v1/capacity/report", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("X-DGCM-Agent", "provider-agent")
 
-	resp, err := c.http.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("capacity request failed: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("capacity API returned HTTP %d", resp.StatusCode)
+		return fmt.Errorf("capacity report rejected with status %d", resp.StatusCode)
 	}
-	c.logger.Debug("capacity_request_succeeded",
-		"path", path,
-		"status", resp.StatusCode,
-		"at", time.Now().UTC(),
-	)
 	return nil
 }

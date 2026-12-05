@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/dgcm/provider-agent/internal/discovery"
 	"github.com/dgcm/provider-agent/internal/health"
@@ -9,18 +10,21 @@ import (
 )
 
 type GPUMetrics struct {
-	DeviceCount      *prometheus.GaugeVec
-	MemoryTotalMB    *prometheus.GaugeVec
-	MemoryFreeMB     *prometheus.GaugeVec
-	UtilizationPct   *prometheus.GaugeVec
-	TemperatureC     *prometheus.GaugeVec
-	PowerDrawWatts   *prometheus.GaugeVec
-	ECCErrorsTotal   *prometheus.GaugeVec
-	HealthScore      *prometheus.GaugeVec
+	mu             sync.Mutex
+	lastSignatures map[string]float64
+	DeviceCount    *prometheus.GaugeVec
+	MemoryTotalMB  *prometheus.GaugeVec
+	MemoryFreeMB   *prometheus.GaugeVec
+	UtilizationPct *prometheus.GaugeVec
+	TemperatureC   *prometheus.GaugeVec
+	PowerDrawWatts *prometheus.GaugeVec
+	ECCErrorsTotal *prometheus.GaugeVec
+	HealthScore    *prometheus.GaugeVec
 }
 
 func NewGPUMetrics() *GPUMetrics {
 	return &GPUMetrics{
+		lastSignatures: make(map[string]float64),
 		DeviceCount: prometheus.NewGaugeVec(
 			prometheus.GaugeOpts{
 				Namespace: "dgcm",
@@ -112,10 +116,21 @@ func (m *GPUMetrics) Register(reg prometheus.Registerer) {
 	)
 }
 
+func (m *GPUMetrics) setIfChanged(key string, val float64, setter func(float64)) {
+	if prev, ok := m.lastSignatures[key]; ok && prev == val {
+		return
+	}
+	m.lastSignatures[key] = val
+	setter(val)
+}
+
 func (m *GPUMetrics) Record(inv *discovery.GPUInventory, healthReport *health.GPUHealthReport) {
 	if inv == nil {
 		return
 	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
 
 	modelCounts := make(map[string]int)
 	healthByIndex := make(map[int]health.GPUDeviceHealth)
@@ -128,12 +143,26 @@ func (m *GPUMetrics) Record(inv *discovery.GPUInventory, healthReport *health.GP
 	for _, dev := range inv.Devices {
 		modelCounts[dev.Name]++
 		idxStr := fmt.Sprintf("%d", dev.Index)
-		m.MemoryTotalMB.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(float64(dev.MemoryTotalMB))
-		m.MemoryFreeMB.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(float64(dev.MemoryFreeMB))
-		m.UtilizationPct.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(dev.UtilizationPct)
-		m.TemperatureC.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(dev.TemperatureC)
-		m.PowerDrawWatts.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(dev.PowerDrawWatts)
-		m.ECCErrorsTotal.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(float64(dev.ECCErrors))
+		devPrefix := fmt.Sprintf("dev:%d:%s:%s", dev.Index, dev.UUID, dev.Name)
+
+		m.setIfChanged(devPrefix+":mem_total", float64(dev.MemoryTotalMB), func(v float64) {
+			m.MemoryTotalMB.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
+		m.setIfChanged(devPrefix+":mem_free", float64(dev.MemoryFreeMB), func(v float64) {
+			m.MemoryFreeMB.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
+		m.setIfChanged(devPrefix+":util", dev.UtilizationPct, func(v float64) {
+			m.UtilizationPct.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
+		m.setIfChanged(devPrefix+":temp", dev.TemperatureC, func(v float64) {
+			m.TemperatureC.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
+		m.setIfChanged(devPrefix+":power", dev.PowerDrawWatts, func(v float64) {
+			m.PowerDrawWatts.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
+		m.setIfChanged(devPrefix+":ecc", float64(dev.ECCErrors), func(v float64) {
+			m.ECCErrorsTotal.WithLabelValues(idxStr, dev.UUID, dev.Name).Set(v)
+		})
 
 		score := 100.0
 		status := string(health.GPUHealthHealthy)
@@ -141,10 +170,14 @@ func (m *GPUMetrics) Record(inv *discovery.GPUInventory, healthReport *health.GP
 			score = dh.HealthScore
 			status = string(dh.Status)
 		}
-		m.HealthScore.WithLabelValues(idxStr, dev.UUID, dev.Name, status).Set(score)
+		m.setIfChanged(devPrefix+":health:"+status, score, func(v float64) {
+			m.HealthScore.WithLabelValues(idxStr, dev.UUID, dev.Name, status).Set(v)
+		})
 	}
 
 	for model, count := range modelCounts {
-		m.DeviceCount.WithLabelValues(model, inv.Driver).Set(float64(count))
+		m.setIfChanged(fmt.Sprintf("count:%s:%s", model, inv.Driver), float64(count), func(v float64) {
+			m.DeviceCount.WithLabelValues(model, inv.Driver).Set(v)
+		})
 	}
 }

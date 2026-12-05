@@ -1,211 +1,184 @@
-
 package agent
 
 import (
 	"context"
-	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	"dgcm/provider-agent/internal/capacity"
-	"dgcm/provider-agent/internal/logging"
-	"dgcm/provider-agent/internal/metrics"
-	"dgcm/provider-agent/internal/security"
-	"dgcm/provider-agent/internal/workload"
+	"github.com/dgcm/provider-agent/internal/capacity"
+	"github.com/dgcm/provider-agent/internal/client"
+	"github.com/dgcm/provider-agent/internal/config"
+	"github.com/dgcm/provider-agent/internal/discovery"
+	"github.com/dgcm/provider-agent/internal/health"
+	"github.com/dgcm/provider-agent/internal/logging"
+	"github.com/dgcm/provider-agent/internal/telemetry"
 )
 
-type IdentityClient interface {
-	Register(context.Context, RegistrationRequest) error
-}
-
-type CapacityManager interface {
-	DiscoverAndReport(context.Context) error
-	HealthLoop(context.Context) error
-	Snapshot() capacity.Snapshot
-}
-
-type WorkloadManager interface {
-	Run(context.Context) error
-	Shutdown(context.Context) error
-}
-
-type CheckpointManager interface {
-	RecoverInterrupted(context.Context) error
-}
-
-type SecurityManager interface {
-	VerifyStartup(context.Context) error
-}
-
 type Agent struct {
-	cfg        Config
-	identity   IdentityClient
-	capacity   CapacityManager
-	workloads  WorkloadManager
-	checkpoint CheckpointManager
-	security   SecurityManager
-	metrics    *metrics.Registry
-	logger     *logging.Logger
-
-	mu         sync.Mutex
-	started    bool
-	shutdown   bool
-	cancel     context.CancelFunc
-	done       chan struct{}
+	mu              sync.RWMutex
+	cfg             config.Config
+	logger          *slog.Logger
+	nodeDisc        *discovery.NodeDiscoverer
+	gpuDisc         *discovery.GPUDiscoverer
+	rtDisc          *discovery.RuntimeDiscoverer
+	nodeHealth      *health.NodeHealthChecker
+	gpuHealth       *health.GPUHealthChecker
+	capacityMgr     *capacity.Manager
+	registrar       *Registrar
+	heartbeat       *HeartbeatRunner
+	capacityClient  *client.CapacityClient
+	telemetry       *telemetry.ProviderTelemetry
+	lastCapacity    capacity.AllocatableCapacity
+	lastDiagnostics *health.DiagnosticBundle
 }
 
-func New(
-	cfg Config,
-	identity IdentityClient,
-	capacityManager CapacityManager,
-	workloadManager WorkloadManager,
-	checkpointManager CheckpointManager,
-	securityManager SecurityManager,
-	registry *metrics.Registry,
-	logger *logging.Logger,
-) *Agent {
+func NewAgent(cfg config.Config, logger *slog.Logger) *Agent {
+	if logger == nil {
+		logger = logging.NewLogger(cfg.LogLevel)
+	}
+	ctx := logging.WithNodeID(context.Background(), cfg.NodeID)
+	scopedLogger := logging.FromContext(ctx, logger)
+
+	nodeHealth := health.NewNodeHealthChecker()
+	if cfg.StaleHealthThreshold > 0 {
+		nodeHealth.MaxStaleAge = cfg.StaleHealthThreshold
+	}
+
+	reg := NewRegistrar(cfg, nil)
+	schedClient := client.NewSchedulerClient(cfg.SchedulerURL)
+	hb := NewHeartbeatRunner(cfg, schedClient, reg)
+
 	return &Agent{
-		cfg:        cfg,
-		identity:   identity,
-		capacity:   capacityManager,
-		workloads:  workloadManager,
-		checkpoint: checkpointManager,
-		security:   securityManager,
-		metrics:    registry,
-		logger:     logger,
-		done:       make(chan struct{}),
+		cfg:            cfg,
+		logger:         scopedLogger,
+		nodeDisc:       discovery.NewNodeDiscoverer(),
+		gpuDisc:        discovery.NewGPUDiscoverer(),
+		rtDisc:         discovery.NewRuntimeDiscoverer(),
+		nodeHealth:     nodeHealth,
+		gpuHealth:      health.NewGPUHealthChecker(),
+		capacityMgr:    capacity.NewManager(),
+		registrar:      reg,
+		heartbeat:      hb,
+		capacityClient: client.NewCapacityClient(cfg.CapacityURL),
+		telemetry:      telemetry.NewProviderTelemetry(),
 	}
 }
 
-func (a *Agent) Run(parent context.Context) error {
-	a.mu.Lock()
-	if a.started {
-		a.mu.Unlock()
-		return fmt.Errorf("agent already started")
-	}
-	if a.shutdown {
-		a.mu.Unlock()
-		return fmt.Errorf("agent has already shut down")
-	}
-	ctx, cancel := context.WithCancel(parent)
-	a.cancel = cancel
-	a.started = true
-	a.mu.Unlock()
-
-	defer close(a.done)
-
-	if err := a.security.VerifyStartup(ctx); err != nil {
-		return fmt.Errorf("startup security verification: %w", err)
-	}
-	if err := a.identity.Register(ctx, a.registrationRequest()); err != nil {
-		return fmt.Errorf("register agent: %w", err)
-	}
-	if err := a.checkpoint.RecoverInterrupted(ctx); err != nil {
-		a.logger.Warn("checkpoint_recovery_incomplete", "error", err)
+func (a *Agent) ReconcileOnce(ctx context.Context) (capacity.AllocatableCapacity, error) {
+	start := time.Now()
+	if ctx != nil && ctx.Err() != nil {
+		a.telemetry.RecordDiagnostics(nil, time.Since(start), ctx.Err())
+		return capacity.AllocatableCapacity{}, ctx.Err()
 	}
 
-	if err := a.capacity.DiscoverAndReport(ctx); err != nil {
-		a.logger.Warn("initial_capacity_report_failed", "error", err)
+	nodeProfile, err := a.nodeDisc.Discover(ctx)
+	if err != nil {
+		a.telemetry.RecordDiagnostics(nil, time.Since(start), err)
+		return capacity.AllocatableCapacity{}, err
 	}
 
-	go a.capacity.HealthLoop(ctx)
-	go a.workloads.Run(ctx)
-	go a.heartbeatLoop(ctx)
-	go a.discoveryLoop(ctx)
-
-	<-ctx.Done()
-	return ctx.Err()
-}
-
-func (a *Agent) registrationRequest() RegistrationRequest {
-	return RegistrationRequest{
-		AgentID:    a.cfg.AgentID,
-		ProviderID: a.cfg.ProviderID,
-		ClusterID:  a.cfg.ClusterID,
-		NodeName:   a.cfg.NodeName,
-		Region:     a.cfg.Region,
-		Version:    "1.0.0",
+	rtInfo, err := a.rtDisc.Discover(ctx)
+	if err != nil {
+		a.telemetry.RecordDiagnostics(nil, time.Since(start), err)
+		return capacity.AllocatableCapacity{}, err
 	}
-}
 
-func (a *Agent) heartbeatLoop(ctx context.Context) {
-	ticker := time.NewTicker(a.cfg.HeartbeatInterval)
-	defer ticker.Stop()
+	gpuInv, err := a.gpuDisc.Discover(ctx)
+	if err != nil {
+		a.telemetry.RecordDiagnostics(nil, time.Since(start), err)
+		return capacity.AllocatableCapacity{}, err
+	}
 
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			snapshot := a.capacity.Snapshot()
-			a.metrics.SetConnected(snapshot.ReadyGPUCount)
-			a.logger.Debug(
-				"heartbeat_tick",
-				"ready_gpus", snapshot.ReadyGPUCount,
-				"node", a.cfg.NodeName,
-			)
+	if _, registered := a.registrar.SessionToken(); !registered {
+		if _, regErr := a.registrar.RegisterWithRetry(ctx, nodeProfile, gpuInv); regErr != nil {
+			a.logger.Warn("registration retry exhausted during reconcile", "error", regErr)
 		}
 	}
+
+	now := time.Now().UTC()
+	nodeRep := a.nodeHealth.EvaluateAt(nodeProfile, rtInfo, now)
+	gpuRep := a.gpuHealth.Evaluate(gpuInv)
+
+	schedulable := nodeRep.Status != health.NodeHealthNotReady &&
+		nodeRep.Status != health.NodeHealthStale &&
+		gpuRep.OverallStatus != health.GPUHealthUnhealthy
+
+	diag := &health.DiagnosticBundle{
+		GeneratedAt:  now,
+		Schedulable:  schedulable,
+		NodeHealth:   nodeRep,
+		GPUHealth:    gpuRep,
+		Node:         nodeProfile,
+		Runtime:      rtInfo,
+		GPUInventory: gpuInv,
+	}
+
+	capSnap := a.capacityMgr.Refresh(ctx, nodeProfile, gpuInv, diag)
+	capSnap.Schedulable = capSnap.Schedulable && schedulable
+
+	if err := a.heartbeat.BeatOnce(ctx, nodeProfile, capSnap); err != nil {
+		a.logger.Warn("heartbeat failed, re-evaluating registration session",
+			"error", err,
+			"backoff", a.heartbeat.CurrentBackoff(),
+		)
+		if a.heartbeat.Status().ConsecutiveFail >= 2 {
+			a.registrar.InvalidateSession()
+			if _, reRegErr := a.registrar.RegisterWithRetry(ctx, nodeProfile, gpuInv); reRegErr != nil {
+				a.logger.Warn("re-registration after heartbeat failures failed", "error", reRegErr)
+			} else if retryErr := a.heartbeat.BeatOnce(ctx, nodeProfile, capSnap); retryErr != nil {
+				a.logger.Warn("heartbeat retry after re-registration failed", "error", retryErr)
+			}
+		}
+	}
+
+	if capErr := a.capacityClient.ReportCapacity(ctx, capSnap); capErr != nil {
+		a.logger.Warn("capacity report failed", "error", capErr)
+	}
+
+	a.telemetry.RecordDiagnostics(diag, time.Since(start), nil)
+
+	a.mu.Lock()
+	a.lastCapacity = capSnap
+	a.lastDiagnostics = diag
+	a.mu.Unlock()
+
+	return capSnap, nil
 }
 
-func (a *Agent) discoveryLoop(ctx context.Context) {
-	ticker := time.NewTicker(a.cfg.DiscoveryInterval)
+func (a *Agent) Run(ctx context.Context) error {
+	interval := a.cfg.HeartbeatInterval
+	if interval <= 0 {
+		interval = 5 * time.Second
+	}
+
+	if _, err := a.ReconcileOnce(ctx); err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return ctx.Err()
 		case <-ticker.C:
-			if err := a.capacity.DiscoverAndReport(ctx); err != nil {
-				a.logger.Warn("capacity_discovery_failed", "error", err)
+			delay := a.heartbeat.CurrentBackoff()
+			if delay > 0 {
+				if err := sleepWithContext(ctx, delay); err != nil {
+					return err
+				}
+			}
+			if _, err := a.ReconcileOnce(ctx); err != nil && ctx.Err() != nil {
+				return ctx.Err()
 			}
 		}
 	}
 }
 
-func (a *Agent) Shutdown(ctx context.Context) error {
-	a.mu.Lock()
-	if a.shutdown {
-		a.mu.Unlock()
-		return nil
-	}
-	a.shutdown = true
-	cancel := a.cancel
-	started := a.started
-	a.mu.Unlock()
-
-	if cancel != nil {
-		cancel()
-	}
-
-	var errs []error
-	if started {
-		select {
-		case <-a.done:
-		case <-ctx.Done():
-			errs = append(errs, ctx.Err())
-		}
-	}
-	if err := a.workloads.Shutdown(ctx); err != nil {
-		errs = append(errs, err)
-	}
-	return errorsJoin(errs)
+func (a *Agent) LastCapacity() capacity.AllocatableCapacity {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.lastCapacity
 }
-
-func errorsJoin(errs []error) error {
-	switch len(errs) {
-	case 0:
-		return nil
-	case 1:
-		return errs[0]
-	default:
-		return fmt.Errorf("shutdown errors: %v", errs)
-	}
-}
-
-// Compile-time references ensure the intended interfaces remain explicit.
-var (
-	_ = (*workload.Manager)(nil)
-	_ = (*security.Manager)(nil)
-)

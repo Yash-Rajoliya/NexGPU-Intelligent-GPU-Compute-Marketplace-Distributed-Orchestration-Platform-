@@ -1,6 +1,8 @@
 package telemetry
 
 import (
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/dgcm/provider-agent/internal/health"
@@ -8,6 +10,8 @@ import (
 )
 
 type ProviderTelemetry struct {
+	mu                  sync.Mutex
+	lastSnapshotKey     string
 	Registry            *prometheus.Registry
 	GPU                 *GPUMetrics
 	System              *SystemMetrics
@@ -55,6 +59,9 @@ func NewProviderTelemetry() *ProviderTelemetry {
 }
 
 func (t *ProviderTelemetry) RecordDiagnostics(bundle *health.DiagnosticBundle, elapsed time.Duration, runErr error) {
+	if elapsed < 0 {
+		elapsed = 0
+	}
 	t.DiagnosticDuration.Observe(elapsed.Seconds())
 
 	if runErr != nil || bundle == nil {
@@ -67,11 +74,37 @@ func (t *ProviderTelemetry) RecordDiagnostics(bundle *health.DiagnosticBundle, e
 		outcome = "unhealthy"
 	} else if bundle.GPUHealth != nil && bundle.GPUHealth.OverallStatus == health.GPUHealthDegraded {
 		outcome = "degraded"
-	} else if bundle.NodeHealth != nil && bundle.NodeHealth.Status == health.NodeHealthDegraded {
+	} else if bundle.NodeHealth != nil && (bundle.NodeHealth.Status == health.NodeHealthDegraded || bundle.NodeHealth.Status == health.NodeHealthStale) {
 		outcome = "degraded"
 	}
 
 	t.DiagnosticRunsTotal.WithLabelValues(outcome).Inc()
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	sig := t.buildSnapshotSignature(bundle, outcome)
+	if sig == t.lastSnapshotKey {
+		return
+	}
+	t.lastSnapshotKey = sig
+
 	t.GPU.Record(bundle.GPUInventory, bundle.GPUHealth)
 	t.System.Record(bundle.Node, bundle.Runtime, bundle)
+}
+
+func (t *ProviderTelemetry) buildSnapshotSignature(bundle *health.DiagnosticBundle, outcome string) string {
+	var host string
+	if bundle.Node != nil {
+		host = bundle.Node.Hostname
+	}
+	var devCount int
+	var freeMem int64
+	if bundle.GPUInventory != nil {
+		devCount = len(bundle.GPUInventory.Devices)
+		for _, d := range bundle.GPUInventory.Devices {
+			freeMem += d.MemoryFreeMB
+		}
+	}
+	return fmt.Sprintf("%s|%s|%t|%d|%d", outcome, host, bundle.Schedulable, devCount, freeMem)
 }
