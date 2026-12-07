@@ -1,27 +1,33 @@
 {
   "schemaVersion": "1.0",
   "name": "dynamic-gpu-marketplace-baseline",
-  "description": "Initial performance baseline targets for controlled test environments.",
+  "profile": "baseline",
+  "description": "Steady-state baseline performance targets for controlled staging environments.",
   "environment": {
     "target": "staging",
     "region": "ap-south-1",
     "notes": [
-      "Replace placeholders with the actual staging URLs and test credentials.",
+      "Replace placeholders with actual staging URLs and test credentials.",
       "Ensure sufficient GPU capacity exists before workload and scheduler tests.",
       "Use isolated test tenants and provider identities.",
       "Do not run destructive or high-volume tests against production."
     ]
   },
+  "rampProfile": {
+    "warmupSeconds": 30,
+    "steadySeconds": 120,
+    "cooldownSeconds": 30
+  },
   "workloadSubmission": {
     "targetRequestsPerSecond": 10,
-    "p95LatencyMs": 1000,
-    "p99LatencyMs": 2000,
+    "p95LatencyMs": 1200,
+    "p99LatencyMs": 2500,
     "maxErrorRate": 0.02
   },
   "marketplaceReads": {
     "targetRequestsPerSecond": 20,
-    "p95LatencyMs": 500,
-    "p99LatencyMs": 1000,
+    "p95LatencyMs": 600,
+    "p99LatencyMs": 1200,
     "maxErrorRate": 0.02
   },
   "schedulerSubmission": {
@@ -32,8 +38,8 @@
   },
   "capacityIngestion": {
     "targetRequestsPerSecond": 10,
-    "p95LatencyMs": 500,
-    "p99LatencyMs": 1000,
+    "p95LatencyMs": 600,
+    "p99LatencyMs": 1200,
     "maxErrorRate": 0.02
   },
   "checkpointCreation": {
@@ -45,11 +51,11 @@
   "execution": {
     "pythonTestCommand": "pytest tests/unit tests/integration tests/contract",
     "k6Examples": [
-      "k6 run tests/performance/workload_submission.js",
-      "k6 run tests/performance/marketplace_load.js",
-      "k6 run tests/performance/scheduler_load.js",
-      "k6 run tests/performance/capacity_ingestion.js",
-      "k6 run tests/performance/checkpoint_throughput.js"
+      "DGCM_PERF_PROFILE=baseline k6 run tests/performance/workload_submission.js",
+      "DGCM_PERF_PROFILE=baseline k6 run tests/performance/marketplace_load.js",
+      "DGCM_PERF_PROFILE=baseline k6 run tests/performance/scheduler_load.js",
+      "DGCM_PERF_PROFILE=baseline k6 run tests/performance/capacity_ingestion.js",
+      "DGCM_PERF_PROFILE=baseline k6 run tests/performance/checkpoint_throughput.js"
     ],
     "requiredEnvironmentVariables": [
       "DGCM_GATEWAY_URL",

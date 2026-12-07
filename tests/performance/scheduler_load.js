@@ -1,27 +1,73 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Counter, Trend } from 'k6/metrics';
 
 const BASE_URL = __ENV.DGCM_GATEWAY_URL || 'http://localhost:8080';
 const TOKEN = __ENV.DGCM_TEST_TOKEN || '';
+const PROFILE = (__ENV.DGCM_PERF_PROFILE || 'baseline').toLowerCase();
+
+const schedulerDuration = new Trend('scheduler_request_duration_ms', true);
+const schedulerAccepted = new Counter('scheduler_request_accepted_total');
+
+const PROFILES = {
+  baseline: {
+    startRate: 2,
+    preAllocatedVUs: 10,
+    maxVUs: 60,
+    stages: [
+      { target: 5, duration: '30s' },
+      { target: 15, duration: '2m' },
+      { target: 3, duration: '30s' },
+    ],
+    p95: 1500,
+    p99: 3000,
+    maxErrRate: 0.02,
+  },
+  peak: {
+    startRate: 5,
+    preAllocatedVUs: 25,
+    maxVUs: 140,
+    stages: [
+      { target: 20, duration: '45s' },
+      { target: 45, duration: '3m' },
+      { target: 10, duration: '45s' },
+    ],
+    p95: 2200,
+    p99: 4200,
+    maxErrRate: 0.03,
+  },
+  extreme: {
+    startRate: 10,
+    preAllocatedVUs: 60,
+    maxVUs: 280,
+    stages: [
+      { target: 40, duration: '1m' },
+      { target: 100, duration: '3m' },
+      { target: 15, duration: '1m' },
+    ],
+    p95: 3500,
+    p99: 6500,
+    maxErrRate: 0.05,
+  },
+};
+
+const activeProfile = PROFILES[PROFILE] || PROFILES.baseline;
 
 export const options = {
   scenarios: {
     scheduler_requests: {
       executor: 'ramping-arrival-rate',
-      startRate: 2,
+      startRate: activeProfile.startRate,
       timeUnit: '1s',
-      preAllocatedVUs: 10,
-      maxVUs: 50,
-      stages: [
-        { target: 5, duration: '1m' },
-        { target: 15, duration: '2m' },
-        { target: 3, duration: '1m' },
-      ],
+      preAllocatedVUs: activeProfile.preAllocatedVUs,
+      maxVUs: activeProfile.maxVUs,
+      stages: activeProfile.stages,
     },
   },
   thresholds: {
-    http_req_failed: ['rate<0.02'],
-    http_req_duration: ['p(95)<1500', 'p(99)<3000'],
+    http_req_failed: [`rate<${activeProfile.maxErrRate}`],
+    http_req_duration: [`p(95)<${activeProfile.p95}`, `p(99)<${activeProfile.p99}`],
+    scheduler_request_duration_ms: [`p(95)<${activeProfile.p95}`, `p(99)<${activeProfile.p99}`],
   },
 };
 
@@ -39,12 +85,18 @@ export default function () {
       'Content-Type': 'application/json',
       ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
     },
-    tags: { endpoint: 'scheduler_submission' },
+    tags: { endpoint: 'scheduler_submission', profile: PROFILE },
   });
 
-  check(response, {
+  schedulerDuration.add(response.timings.duration);
+
+  const ok = check(response, {
     'scheduler request accepted': (r) => [200, 201, 202].includes(r.status),
   });
 
-  sleep(0.1);
+  if (ok) {
+    schedulerAccepted.add(1);
+  }
+
+  sleep(0.05);
 }

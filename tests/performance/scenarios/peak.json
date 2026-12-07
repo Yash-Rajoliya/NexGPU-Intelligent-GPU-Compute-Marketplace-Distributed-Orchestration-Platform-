@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1.0",
+  "name": "dynamic-gpu-marketplace-peak",
+  "profile": "peak",
+  "description": "High-concurrency peak load profile evaluating sustained scheduling, offer reads, and heartbeat ingestion.",
+  "environment": {
+    "target": "staging",
+    "region": "ap-south-1",
+    "notes": [
+      "Pre-scale worker and scheduler replicas before executing peak load runs.",
+      "Monitor GPU queue depth, Redis latency, and error budgets throughout steady state.",
+      "Do not execute peak profiles against shared production environments."
+    ]
+  },
+  "rampProfile": {
+    "warmupSeconds": 45,
+    "steadySeconds": 180,
+    "cooldownSeconds": 45
+  },
+  "workloadSubmission": {
+    "targetRequestsPerSecond": 35,
+    "p95LatencyMs": 1800,
+    "p99LatencyMs": 3500,
+    "maxErrorRate": 0.03
+  },
+  "marketplaceReads": {
+    "targetRequestsPerSecond": 60,
+    "p95LatencyMs": 900,
+    "p99LatencyMs": 1800,
+    "maxErrorRate": 0.03
+  },
+  "schedulerSubmission": {
+    "targetRequestsPerSecond": 45,
+    "p95LatencyMs": 2200,
+    "p99LatencyMs": 4200,
+    "maxErrorRate": 0.03
+  },
+  "capacityIngestion": {
+    "targetRequestsPerSecond": 35,
+    "p95LatencyMs": 900,
+    "p99LatencyMs": 1800,
+    "maxErrorRate": 0.03
+  },
+  "checkpointCreation": {
+    "targetRequestsPerSecond": 8,
+    "p95LatencyMs": 7500,
+    "p99LatencyMs": 15000,
+    "maxErrorRate": 0.06
+  },
+  "execution": {
+    "pythonTestCommand": "pytest tests/unit tests/integration tests/contract",
+    "k6Examples": [
+      "DGCM_PERF_PROFILE=peak k6 run tests/performance/workload_submission.js",
+      "DGCM_PERF_PROFILE=peak k6 run tests/performance/marketplace_load.js",
+      "DGCM_PERF_PROFILE=peak k6 run tests/performance/scheduler_load.js",
+      "DGCM_PERF_PROFILE=peak k6 run tests/performance/capacity_ingestion.js",
+      "DGCM_PERF_PROFILE=peak k6 run tests/performance/checkpoint_throughput.js"
+    ],
+    "requiredEnvironmentVariables": [
+      "DGCM_GATEWAY_URL",
+      "DGCM_CAPACITY_URL",
+      "DGCM_CHECKPOINT_URL",
+      "DGCM_TEST_TOKEN",
+      "DGCM_TEST_PROVIDER_TOKEN",
+      "DGCM_TEST_PROVIDER_ID",
+      "DGCM_CHECKPOINT_TEST_WORKLOAD_ID"
+    ]
+  }
+}

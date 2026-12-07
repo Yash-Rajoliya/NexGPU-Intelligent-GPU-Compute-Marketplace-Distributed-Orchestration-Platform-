@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1.0",
+  "name": "dynamic-gpu-marketplace-extreme",
+  "profile": "extreme",
+  "description": "Saturation and stress-test profile probing queue backpressure, retry limits, and tail-latency degradation.",
+  "environment": {
+    "target": "staging-stress",
+    "region": "ap-south-1",
+    "notes": [
+      "Expect elevated tail latencies and controlled backpressure under saturation.",
+      "Capture Prometheus/Grafana snapshots and circuit-breaker logs for post-run analysis.",
+      "Never run extreme saturation profiles against production."
+    ]
+  },
+  "rampProfile": {
+    "warmupSeconds": 60,
+    "steadySeconds": 180,
+    "cooldownSeconds": 60
+  },
+  "workloadSubmission": {
+    "targetRequestsPerSecond": 75,
+    "p95LatencyMs": 3000,
+    "p99LatencyMs": 5500,
+    "maxErrorRate": 0.05
+  },
+  "marketplaceReads": {
+    "targetRequestsPerSecond": 150,
+    "p95LatencyMs": 1500,
+    "p99LatencyMs": 3000,
+    "maxErrorRate": 0.05
+  },
+  "schedulerSubmission": {
+    "targetRequestsPerSecond": 100,
+    "p95LatencyMs": 3500,
+    "p99LatencyMs": 6500,
+    "maxErrorRate": 0.05
+  },
+  "capacityIngestion": {
+    "targetRequestsPerSecond": 90,
+    "p95LatencyMs": 1500,
+    "p99LatencyMs": 3000,
+    "maxErrorRate": 0.05
+  },
+  "checkpointCreation": {
+    "targetRequestsPerSecond": 20,
+    "p95LatencyMs": 12000,
+    "p99LatencyMs": 20000,
+    "maxErrorRate": 0.08
+  },
+  "execution": {
+    "pythonTestCommand": "pytest tests/unit tests/integration tests/contract",
+    "k6Examples": [
+      "DGCM_PERF_PROFILE=extreme k6 run tests/performance/workload_submission.js",
+      "DGCM_PERF_PROFILE=extreme k6 run tests/performance/marketplace_load.js",
+      "DGCM_PERF_PROFILE=extreme k6 run tests/performance/scheduler_load.js",
+      "DGCM_PERF_PROFILE=extreme k6 run tests/performance/capacity_ingestion.js",
+      "DGCM_PERF_PROFILE=extreme k6 run tests/performance/checkpoint_throughput.js"
+    ],
+    "requiredEnvironmentVariables": [
+      "DGCM_GATEWAY_URL",
+      "DGCM_CAPACITY_URL",
+      "DGCM_CHECKPOINT_URL",
+      "DGCM_TEST_TOKEN",
+      "DGCM_TEST_PROVIDER_TOKEN",
+      "DGCM_TEST_PROVIDER_ID",
+      "DGCM_CHECKPOINT_TEST_WORKLOAD_ID"
+    ]
+  }
+}
