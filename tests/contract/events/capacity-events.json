@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DGCMCapacityEventContract",
+  "description": "Event contract schema for GPU capacity, provider health, and regional availability events.",
+  "type": "object",
+  "required": ["event_id", "event_type", "occurred_at", "provider_id", "region", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "capacity.gpu_allocated",
+        "capacity.gpu_released",
+        "capacity.provider_failed",
+        "capacity.provider_recovered",
+        "capacity.region_degraded"
+      ]
+    },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "provider_id": { "type": "string", "minLength": 1 },
+    "cluster_id": { "type": "string" },
+    "region": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["total_gpus", "available_gpus"],
+      "properties": {
+        "total_gpus": { "type": "integer", "minimum": 0 },
+        "available_gpus": { "type": "integer", "minimum": 0 },
+        "gpu_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

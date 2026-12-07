@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DGCMCheckpointEventContract",
+  "description": "Event contract schema for distributed training checkpoint creation, verification, and migration.",
+  "type": "object",
+  "required": ["event_id", "event_type", "occurred_at", "workload_id", "checkpoint_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "checkpoint.created",
+        "checkpoint.verified",
+        "checkpoint.restored",
+        "checkpoint.migrated",
+        "checkpoint.corrupted"
+      ]
+    },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "workload_id": { "type": "string", "minLength": 1 },
+    "checkpoint_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["sequence", "size_gib", "checksum"],
+      "properties": {
+        "sequence": { "type": "integer", "minimum": 1 },
+        "step": { "type": "integer", "minimum": 0 },
+        "size_gib": { "type": "number", "minimum": 0 },
+        "restore_seconds": { "type": "number", "minimum": 0 },
+        "checksum": { "type": "string", "minLength": 8 },
+        "source_node": { "type": "string" },
+        "target_node": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

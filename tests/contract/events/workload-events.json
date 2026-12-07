@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DGCMWorkloadEventContract",
+  "description": "Event contract schema for workload lifecycle transitions across submission, scheduling, preemption, and completion.",
+  "type": "object",
+  "required": ["event_id", "event_type", "occurred_at", "workload_id", "tenant_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "workload.submitted",
+        "workload.scheduled",
+        "workload.started",
+        "workload.preempted",
+        "workload.completed",
+        "workload.failed"
+      ]
+    },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "workload_id": { "type": "string", "minLength": 1 },
+    "tenant_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["gpu_count", "gpu_memory_gib"],
+      "properties": {
+        "gpu_count": { "type": "integer", "minimum": 1 },
+        "gpu_memory_gib": { "type": "integer", "minimum": 1 },
+        "queue_wait_seconds": { "type": "number", "minimum": 0 },
+        "total_cost_usd": { "type": "number", "minimum": 0 },
+        "failure_count": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

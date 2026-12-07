@@ -1,0 +1,62 @@
+{
+  "package": "dgcm.capacity.v1",
+  "service": "CapacityRegistryService",
+  "version": "1.0.0",
+  "rpcs": [
+    {
+      "name": "GetClusterCapacity",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["cluster_id"],
+        "properties": {
+          "cluster_id": { "type": "string", "minLength": 1 },
+          "region": { "type": "string" }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["cluster_id", "total_gpus", "available_gpus", "reserved_gpus", "healthy"],
+        "properties": {
+          "cluster_id": { "type": "string" },
+          "total_gpus": { "type": "integer", "minimum": 0 },
+          "available_gpus": { "type": "integer", "minimum": 0 },
+          "reserved_gpus": { "type": "integer", "minimum": 0 },
+          "healthy": { "type": "boolean" }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "NOT_FOUND", "UNAVAILABLE"]
+    },
+    {
+      "name": "ReserveCapacity",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["reservation_id", "workload_id", "gpu_count", "min_vram_per_gpu_mb"],
+        "properties": {
+          "reservation_id": { "type": "string", "minLength": 1 },
+          "workload_id": { "type": "string", "minLength": 1 },
+          "gpu_count": { "type": "integer", "minimum": 1 },
+          "min_vram_per_gpu_mb": { "type": "integer", "minimum": 1024 }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["reservation_id", "allocated_gpu_ids", "status"],
+        "properties": {
+          "reservation_id": { "type": "string" },
+          "allocated_gpu_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": ["RESERVED", "REJECTED"]
+          }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "RESOURCE_EXHAUSTED", "CONFLICT"]
+    }
+  ]
+}

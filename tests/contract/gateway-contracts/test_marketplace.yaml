@@ -1,0 +1,47 @@
+import json
+import os
+import urllib.request
+
+import pytest
+
+BASE_URL = os.getenv("DGCM_GATEWAY_URL")
+
+
+@pytest.mark.skipif(not BASE_URL, reason="Set DGCM_GATEWAY_URL")
+def test_marketplace_offers_return_expected_shape():
+    token = os.environ["DGCM_TEST_TOKEN"]
+    request = urllib.request.Request(
+        BASE_URL.rstrip("/") + "/api/v1/marketplace/offers",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    with urllib.request.urlopen(request, timeout=15) as response:
+        body = json.loads(response.read())
+
+    offers = body if isinstance(body, list) else body.get("items")
+    assert isinstance(offers, list)
+
+    if offers:
+        offer = offers[0]
+        assert offer.get("id")
+        assert offer.get("gpuType")
+        assert offer.get("region")
+
+
+@pytest.mark.skipif(not BASE_URL, reason="Set DGCM_GATEWAY_URL")
+def test_marketplace_rejects_unauthenticated_bid():
+    request = urllib.request.Request(
+        BASE_URL.rstrip("/") + "/api/v1/marketplace/bids",
+        data=json.dumps({
+            "gpuCount": 1,
+            "maxPricePerGpuHour": "1.00",
+        }).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    import urllib.error
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        urllib.request.urlopen(request, timeout=15)
+
+    assert exc.value.code in (401, 403)

@@ -1,0 +1,58 @@
+{
+  "package": "dgcm.scheduler.v1",
+  "service": "GPUSchedulerService",
+  "version": "1.0.0",
+  "rpcs": [
+    {
+      "name": "ScheduleWorkload",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["workload_id", "tenant_id", "gpu_count", "min_vram_per_gpu_mb"],
+        "properties": {
+          "workload_id": { "type": "string", "minLength": 1 },
+          "tenant_id": { "type": "string", "minLength": 1 },
+          "gpu_count": { "type": "integer", "minimum": 1 },
+          "min_vram_per_gpu_mb": { "type": "integer", "minimum": 1024 },
+          "gpu_model_preference": { "type": "string" },
+          "max_hourly_cost_usd": { "type": "number", "minimum": 0 }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["workload_id", "node_name", "selected_gpu_indices", "score", "estimated_cost_hr"],
+        "properties": {
+          "workload_id": { "type": "string" },
+          "node_name": { "type": "string" },
+          "selected_gpu_indices": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 },
+            "minItems": 1
+          },
+          "score": { "type": "number", "minimum": 0, "maximum": 100 },
+          "estimated_cost_hr": { "type": "number", "minimum": 0 }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "RESOURCE_EXHAUSTED", "FAILED_PRECONDITION"]
+    },
+    {
+      "name": "ReleaseBinding",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["workload_id"],
+        "properties": {
+          "workload_id": { "type": "string", "minLength": 1 }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["released"],
+        "properties": {
+          "released": { "type": "boolean" }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "NOT_FOUND"]
+    }
+  ]
+}

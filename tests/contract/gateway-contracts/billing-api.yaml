@@ -1,0 +1,130 @@
+openapi: 3.1.0
+info:
+  title: DGCM Billing & Metering API Contract
+  version: 1.0.0
+  description: Gateway contract validation schema for GPU compute metering, ledger entries, and invoice summaries.
+paths:
+  /api/v1/billing/ledger:
+    get:
+      summary: List metered GPU ledger entries for a tenant or workload
+      parameters:
+        - name: tenant_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: workload_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Ledger entries returned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, total_amount_usd, currency]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LedgerEntry"
+                  total_amount_usd:
+                    type: number
+                    minimum: 0
+                  currency:
+                    type: string
+                    enum: [USD]
+    post:
+      summary: Record a metered GPU usage entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeteringRequest"
+      responses:
+        "201":
+          description: Ledger entry recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntry"
+        "400":
+          description: Invalid metering payload
+  /api/v1/billing/invoices/{tenant_id}:
+    get:
+      summary: Retrieve aggregated billing invoice for a tenant
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tenant invoice summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceSummary"
+components:
+  schemas:
+    MeteringRequest:
+      type: object
+      required: [workload_id, tenant_id, gpu_count, duration_seconds, hourly_rate_usd]
+      properties:
+        workload_id:
+          type: string
+          minLength: 1
+        tenant_id:
+          type: string
+          minLength: 1
+        gpu_count:
+          type: integer
+          minimum: 1
+        duration_seconds:
+          type: integer
+          minimum: 1
+        hourly_rate_usd:
+          type: number
+          minimum: 0
+    LedgerEntry:
+      type: object
+      required: [entry_id, workload_id, tenant_id, amount_usd, recorded_at]
+      properties:
+        entry_id:
+          type: string
+        workload_id:
+          type: string
+        tenant_id:
+          type: string
+        gpu_count:
+          type: integer
+          minimum: 1
+        duration_seconds:
+          type: integer
+          minimum: 0
+        amount_usd:
+          type: number
+          minimum: 0
+        recorded_at:
+          type: string
+          format: date-time
+    InvoiceSummary:
+      type: object
+      required: [tenant_id, entry_count, total_amount_usd, currency]
+      properties:
+        tenant_id:
+          type: string
+        entry_count:
+          type: integer
+          minimum: 0
+        total_amount_usd:
+          type: number
+          minimum: 0
+        currency:
+          type: string
+          enum: [USD]

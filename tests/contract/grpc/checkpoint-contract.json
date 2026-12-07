@@ -1,0 +1,55 @@
+{
+  "package": "dgcm.checkpoint.v1",
+  "service": "CheckpointRecoveryService",
+  "version": "1.0.0",
+  "rpcs": [
+    {
+      "name": "CommitCheckpoint",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["checkpoint_id", "workload_id", "sequence", "checksum", "artifact_path"],
+        "properties": {
+          "checkpoint_id": { "type": "string", "minLength": 1 },
+          "workload_id": { "type": "string", "minLength": 1 },
+          "sequence": { "type": "integer", "minimum": 1 },
+          "checksum": { "type": "string", "minLength": 8 },
+          "artifact_path": { "type": "string", "minLength": 1 }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["checkpoint_id", "verified", "committed_at"],
+        "properties": {
+          "checkpoint_id": { "type": "string" },
+          "verified": { "type": "boolean" },
+          "committed_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "DATA_LOSS", "INTERNAL"]
+    },
+    {
+      "name": "ResolveLatestCheckpoint",
+      "streaming": "unary",
+      "request_schema": {
+        "type": "object",
+        "required": ["workload_id"],
+        "properties": {
+          "workload_id": { "type": "string", "minLength": 1 }
+        }
+      },
+      "response_schema": {
+        "type": "object",
+        "required": ["found"],
+        "properties": {
+          "found": { "type": "boolean" },
+          "checkpoint_id": { "type": "string" },
+          "sequence": { "type": "integer", "minimum": 1 },
+          "checksum": { "type": "string" },
+          "artifact_path": { "type": "string" }
+        }
+      },
+      "error_codes": ["INVALID_ARGUMENT", "NOT_FOUND"]
+    }
+  ]
+}
