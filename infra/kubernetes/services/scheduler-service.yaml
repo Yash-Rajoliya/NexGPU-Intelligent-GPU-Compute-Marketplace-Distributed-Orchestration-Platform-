@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler-service
+  namespace: dgcm-compute
+  labels:
+    app: scheduler-service
+    app.kubernetes.io/part-of: dgcm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: scheduler-service
+  template:
+    metadata:
+      labels:
+        app: scheduler-service
+        dgcm.io/tier: compute-control
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: scheduler-service
+          image: ghcr.io/dgcm/scheduler-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8085
+            - name: grpc
+              containerPort: 9085
+          envFrom:
+            - configMapRef:
+                name: dgcm-application-config
+            - configMapRef:
+                name: dgcm-scheduler-config
+            - secretRef:
+                name: dgcm-compute-secrets
+          resources:
+            requests:
+              cpu: 300m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8085
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scheduler-service
+  namespace: dgcm-compute
+  labels:
+    app: scheduler-service
+spec:
+  type: ClusterIP
+  selector:
+    app: scheduler-service
+  ports:
+    - name: http
+      port: 8085
+      targetPort: 8085
+    - name: grpc
+      port: 9085
+      targetPort: 9085

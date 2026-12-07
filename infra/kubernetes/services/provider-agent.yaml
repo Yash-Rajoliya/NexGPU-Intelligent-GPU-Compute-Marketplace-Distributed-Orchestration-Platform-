@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: provider-agent
+  namespace: dynamic-gpu-marketplace
+  labels:
+    app.kubernetes.io/name: provider-agent
+    app.kubernetes.io/part-of: dynamic-gpu-marketplace
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: provider-agent
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP

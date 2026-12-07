@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dgcm-kafka-config
+  namespace: dgcm-marketplace
+  labels:
+    app.kubernetes.io/part-of: dgcm
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "dgcm-kafka-0.dgcm-kafka.dgcm-marketplace.svc.cluster.local:9092"
+  KAFKA_SECURITY_PROTOCOL: "PLAINTEXT"
+  KAFKA_CLIENT_ID: "dgcm-platform"
+  TOPIC_WORKLOAD_EVENTS: "dgcm.workloads.lifecycle.v1"
+  TOPIC_CAPACITY_HEARTBEATS: "dgcm.capacity.heartbeats.v1"
+  TOPIC_MARKET_OFFERS: "dgcm.marketplace.offers.v1"
+  TOPIC_CHECKPOINT_EVENTS: "dgcm.checkpoints.events.v1"
+  TOPIC_BILLING_LEDGER: "dgcm.billing.ledger.v1"
+  KAFKA_CONSUMER_GROUP_PREFIX: "dgcm-cg"

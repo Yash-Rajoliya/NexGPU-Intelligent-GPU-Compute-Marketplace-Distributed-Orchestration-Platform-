@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: marketplace-core-services-policy
+  namespace: dgcm-marketplace
+spec:
+  podSelector:
+    matchLabels:
+      dgcm.io/tier: core
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: api-gateway
+        - podSelector:
+            matchLabels:
+              dgcm.io/tier: core
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dgcm-compute
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 10.20.0.0/16

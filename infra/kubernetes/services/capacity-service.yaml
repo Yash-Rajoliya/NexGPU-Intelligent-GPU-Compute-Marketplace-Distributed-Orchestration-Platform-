@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: capacity-service
+  namespace: dgcm-compute
+  labels:
+    app: capacity-service
+    app.kubernetes.io/part-of: dgcm
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: capacity-service
+  template:
+    metadata:
+      labels:
+        app: capacity-service
+        dgcm.io/tier: compute-control
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: capacity-service
+          image: ghcr.io/dgcm/capacity-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: dgcm-application-config
+            - configMapRef:
+                name: dgcm-kafka-config
+            - secretRef:
+                name: dgcm-compute-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8084
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8084
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: capacity-service
+  namespace: dgcm-compute
+  labels:
+    app: capacity-service
+spec:
+  type: ClusterIP
+  selector:
+    app: capacity-service
+  ports:
+    - name: http
+      port: 8084
+      targetPort: 8084
