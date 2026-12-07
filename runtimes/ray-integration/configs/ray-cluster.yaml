@@ -1,0 +1,38 @@
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: dgcm-gpu-ray-cluster
+  namespace: dgcm-workloads
+spec:
+  rayVersion: "2.38.0"
+  headGroupSpec:
+    rayStartParams:
+      dashboard-host: "0.0.0.0"
+      num-gpus: "0"
+    template:
+      spec:
+        containers:
+          - name: ray-head
+            image: rayproject/ray-ml:2.38.0-py311-gpu
+            resources:
+              limits:
+                cpu: "4"
+                memory: "16Gi"
+  workerGroupSpecs:
+    - groupName: gpu-workers-h100
+      replicas: 2
+      minReplicas: 0
+      maxReplicas: 8
+      numOfGPUs: 4
+      rayStartParams:
+        num-gpus: "4"
+      template:
+        spec:
+          containers:
+            - name: ray-worker
+              image: rayproject/ray-ml:2.38.0-py311-gpu
+              resources:
+                limits:
+                  cpu: "16"
+                  memory: "128Gi"
+                  nvidia.com/gpu: "4"

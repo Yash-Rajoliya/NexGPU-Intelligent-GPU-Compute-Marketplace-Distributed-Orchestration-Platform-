@@ -1,0 +1,16 @@
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: dgcm-distributed-gpu-job
+  namespace: dgcm-workloads
+spec:
+  entrypoint: "python train.py --epochs 10"
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 3600
+  runtimeEnvJson: '{"pip": ["torch==2.4.0"]}'
+  clusterSpec:
+    clusterName: dgcm-gpu-ray-cluster
+    gpuCount: 4
+    minVramPerGpuMb: 40960
+    checkpointDir: "/var/lib/dgcm/ray-checkpoints"
+    maxRetries: 3
