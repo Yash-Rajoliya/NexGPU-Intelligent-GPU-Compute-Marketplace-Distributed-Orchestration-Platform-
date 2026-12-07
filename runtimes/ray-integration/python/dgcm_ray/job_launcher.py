@@ -52,10 +52,19 @@ class RayJobLauncher:
         request: DistributedJobRequest,
         simulated_errors: list[str] | None = None,
     ) -> DistributedJobResult:
+        if not request.job_id or not request.job_id.strip():
+            raise ValueError("job_id is required")
+        if not request.entrypoint or not request.entrypoint.strip():
+            raise ValueError("entrypoint is required")
+
         errors = list(simulated_errors or [])
         attempts = 0
         latest_ckpt = self.checkpoint_hook.latest_checkpoint(request.job_id)
         ckpt_id = latest_ckpt.checkpoint_id if latest_ckpt else None
+
+        handler = self.failure_handler
+        if request.max_retries >= 0 and handler.max_retries != request.max_retries:
+            handler = RayFailureHandler(max_retries=request.max_retries)
 
         while True:
             attempts += 1
@@ -64,19 +73,23 @@ class RayJobLauncher:
                 gpu_count=request.gpu_count,
                 vram_per_gpu_mb=request.vram_per_gpu_mb,
             )
-            pg = self.placement_planner.plan(
-                pg_id=f"pg-{request.job_id}-{attempts}",
-                cluster_manager=self.resource_manager.cluster_manager,
-                num_bundles=1,
-                gpus_per_bundle=request.gpu_count,
-                vram_per_gpu_mb=request.vram_per_gpu_mb,
-                strategy=request.placement_strategy,
-            )
+            try:
+                pg = self.placement_planner.plan(
+                    pg_id=f"pg-{request.job_id}-{attempts}",
+                    cluster_manager=self.resource_manager.cluster_manager,
+                    num_bundles=1,
+                    gpus_per_bundle=request.gpu_count,
+                    vram_per_gpu_mb=request.vram_per_gpu_mb,
+                    strategy=request.placement_strategy,
+                )
+            except Exception:
+                self.resource_manager.release(alloc.allocation_id)
+                raise
 
             if errors:
                 err_type = errors.pop(0)
                 self.resource_manager.release(alloc.allocation_id)
-                decision = self.failure_handler.handle_failure(
+                decision = handler.handle_failure(
                     job_id=request.job_id,
                     attempt=attempts,
                     error_type=err_type,
@@ -97,11 +110,21 @@ class RayJobLauncher:
                     return failed_res
                 continue
 
-            saved = self.checkpoint_hook.on_step_checkpoint(
-                job_id=request.job_id,
-                step=attempts * 100,
-                state_payload={"entrypoint": request.entrypoint, "pg_id": pg.pg_id},
-            )
+            try:
+                saved = self.checkpoint_hook.on_step_checkpoint(
+                    job_id=request.job_id,
+                    step=attempts * 100,
+                    state_payload={
+                        "entrypoint": request.entrypoint,
+                        "pg_id": pg.pg_id,
+                        "restored_from": ckpt_id,
+                    },
+                )
+                ckpt_id = saved.checkpoint_id
+            except Exception:
+                self.resource_manager.release(alloc.allocation_id)
+                raise
+
             res = DistributedJobResult(
                 job_id=request.job_id,
                 status="SUCCEEDED",
