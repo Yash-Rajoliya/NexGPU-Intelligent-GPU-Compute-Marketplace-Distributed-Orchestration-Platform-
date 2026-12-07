@@ -1,0 +1,18 @@
+apiVersion: v2
+name: dynamic-gpu-marketplace
+description: Helm chart for the Dynamic GPU Cluster and AI Compute Marketplace.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - gpu
+  - ai
+  - marketplace
+  - scheduling
+  - kubernetes
+home: https://example.com/dynamic-gpu-marketplace
+sources:
+  - https://github.com/REPLACE_WITH_ORG/dynamic-gpu-marketplace
+maintainers:
+  - name: DGCM Platform Team
+    email: platform@example.com

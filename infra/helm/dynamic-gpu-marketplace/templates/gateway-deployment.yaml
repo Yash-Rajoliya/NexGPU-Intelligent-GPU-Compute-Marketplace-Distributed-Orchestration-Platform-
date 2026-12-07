@@ -1,0 +1,99 @@
+{{- $svc := .Values.services.gateway -}}
+{{- if $svc.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamic-gpu-marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  replicas: {{ $svc.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: gateway
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "dynamic-gpu-marketplace.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: gateway
+          image: "{{ .Values.imageRegistry }}/{{ $svc.image }}:{{ .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: {{ .Values.config.environment | quote }}
+            - name: SERVER_PORT
+              value: {{ $svc.port | quote }}
+            - name: IDENTITY_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-identity:8080"
+            - name: WORKLOAD_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-workload:8080"
+            - name: MARKETPLACE_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-marketplace:8080"
+            - name: CAPACITY_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-capacity:8080"
+            - name: SCHEDULER_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-scheduler:8080"
+            - name: CHECKPOINT_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-checkpoint:8080"
+            - name: BILLING_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-billing:8080"
+            - name: PREDICTION_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-prediction:8000"
+          envFrom:
+            - configMapRef:
+                name: {{ include "dynamic-gpu-marketplace.fullname" . }}-config
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+{{- end }}

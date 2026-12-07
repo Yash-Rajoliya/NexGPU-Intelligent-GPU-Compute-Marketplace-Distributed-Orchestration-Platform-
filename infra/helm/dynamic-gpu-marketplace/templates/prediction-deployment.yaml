@@ -1,0 +1,83 @@
+{{- $svc := .Values.services.prediction -}}
+{{- if $svc.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" . }}-prediction
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamic-gpu-marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: prediction
+spec:
+  replicas: {{ $svc.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: prediction
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: prediction
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "dynamic-gpu-marketplace.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: prediction
+          image: "{{ .Values.imageRegistry }}/{{ $svc.image }}:{{ .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+          env:
+            - name: APP_ENV
+              value: {{ .Values.config.environment | quote }}
+            - name: PORT
+              value: {{ $svc.port | quote }}
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret }}
+                  key: kafka-bootstrap-servers
+          envFrom:
+            - configMapRef:
+                name: {{ include "dynamic-gpu-marketplace.fullname" . }}-config
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+{{- end }}

@@ -1,0 +1,53 @@
+{{- if .Values.ingress.enabled }}
+{{- $root := . }}
+{{- range $rule := .Values.ingress.hosts }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $rule.host | replace "." "-" }}
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    {{- include "dynamic-gpu-marketplace.labels" $root | nindent 4 }}
+  {{- with $root.Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ $root.Values.ingress.className | default "nginx" | quote }}
+  {{- if $root.Values.ingress.tls }}
+  tls:
+    {{- range $tls := $root.Values.ingress.tls }}
+    {{- if or (not $tls.hosts) (has $rule.host $tls.hosts) }}
+    - hosts:
+        {{- if $tls.hosts }}
+        {{- toYaml $tls.hosts | nindent 8 }}
+        {{- else }}
+        - {{ $rule.host | quote }}
+        {{- end }}
+      secretName: {{ $tls.secretName }}
+    {{- end }}
+    {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $rule.host | quote }}
+      http:
+        paths:
+          {{- range $path := $rule.paths }}
+          {{- $backend := index $root.Values.services $path.service }}
+          {{- if not $backend }}
+          {{- fail (printf "ingress path references unknown service key %q" $path.service) }}
+          {{- end }}
+          {{- if not $backend.enabled }}
+          {{- fail (printf "ingress path references disabled service key %q" $path.service) }}
+          {{- end }}
+          - path: {{ $path.path | default "/" | quote }}
+            pathType: {{ $path.pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $path.service }}
+                port:
+                  number: {{ $backend.port }}
+          {{- end }}
+{{- end }}
+{{- end }}

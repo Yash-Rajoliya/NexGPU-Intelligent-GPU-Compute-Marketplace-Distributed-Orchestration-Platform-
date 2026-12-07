@@ -1,0 +1,60 @@
+{{- $svc := .Values.services.providerAgent -}}
+{{- if $svc.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" . }}-provider-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamic-gpu-marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: provider-agent
+spec:
+  replicas: {{ $svc.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: provider-agent
+  template:
+    metadata:
+      labels:
+        {{- include "dynamic-gpu-marketplace.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: provider-agent
+    spec:
+      serviceAccountName: {{ include "dynamic-gpu-marketplace.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: provider-agent
+          image: "{{ .Values.imageRegistry }}/{{ $svc.image }}:{{ .Values.imageTag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          env:
+            - name: DGCM_AGENT_MODE
+              value: "kubernetes"
+            - name: DGCM_CAPACITY_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-capacity:8080"
+            - name: DGCM_WORKLOAD_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-workload:8080"
+            - name: DGCM_CHECKPOINT_SERVICE_URL
+              value: "http://{{ include "dynamic-gpu-marketplace.fullname" . }}-checkpoint:8080"
+            - name: DGCM_AGENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret }}
+                  key: provider-agent-token
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+{{- end }}

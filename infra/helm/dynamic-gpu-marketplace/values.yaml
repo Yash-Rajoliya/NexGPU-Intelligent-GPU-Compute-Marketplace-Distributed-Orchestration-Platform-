@@ -1,0 +1,208 @@
+nameOverride: ""
+fullnameOverride: ""
+
+imageRegistry: ghcr.io/REPLACE_WITH_ORG/dynamic-gpu-marketplace
+imageTag: REPLACE_WITH_TAG
+imagePullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 2
+
+config:
+  environment: kubernetes
+  logLevel: INFO
+  tracingEnabled: true
+  tracingSamplingProbability: "0.1"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+serviceAccount:
+  create: true
+  name: ""
+  automount: false
+
+rbac:
+  create: false
+
+secrets:
+  existingSecret: dgcm-runtime-secrets
+  create: false
+  data: {}
+
+services:
+  gateway:
+    enabled: true
+    name: api-gateway
+    image: api-gateway
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+
+  identity:
+    enabled: true
+    name: identity-service
+    image: identity-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+
+  workload:
+    enabled: true
+    name: workload-service
+    image: workload-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+  marketplace:
+    enabled: true
+    name: marketplace-service
+    image: marketplace-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+  capacity:
+    enabled: true
+    name: capacity-service
+    image: capacity-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+  scheduler:
+    enabled: true
+    name: scheduler-service
+    image: scheduler-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: "1"
+        memory: 1Gi
+      limits:
+        cpu: "4"
+        memory: 4Gi
+
+  checkpoint:
+    enabled: true
+    name: checkpoint-service
+    image: checkpoint-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
+
+  billing:
+    enabled: true
+    name: billing-service
+    image: billing-service
+    replicas: 2
+    port: 8080
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+  prediction:
+    enabled: true
+    name: prediction-service
+    image: prediction-service
+    replicas: 2
+    port: 8000
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
+
+  providerAgent:
+    enabled: false
+    name: provider-agent
+    image: provider-agent
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+service:
+  type: ClusterIP
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  tls: []
+  hosts: []
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: false
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+terminationGracePeriodSeconds: 30

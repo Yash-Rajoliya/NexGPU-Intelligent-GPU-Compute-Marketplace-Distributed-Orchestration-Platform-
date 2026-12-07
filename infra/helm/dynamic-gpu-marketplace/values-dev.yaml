@@ -1,0 +1,53 @@
+imageTag: dev
+imagePullPolicy: Always
+
+config:
+  environment: development
+  logLevel: DEBUG
+  tracingEnabled: true
+  tracingSamplingProbability: "1.0"
+
+secrets:
+  existingSecret: dgcm-runtime-secrets
+  create: false
+
+services:
+  gateway:
+    replicas: 1
+  identity:
+    replicas: 1
+  workload:
+    replicas: 1
+  marketplace:
+    replicas: 1
+  capacity:
+    replicas: 1
+  scheduler:
+    replicas: 1
+  checkpoint:
+    replicas: 1
+  billing:
+    replicas: 1
+  prediction:
+    replicas: 1
+  providerAgent:
+    enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+  hosts:
+    - host: dgcm-dev.local
+      paths:
+        - path: /
+          pathType: Prefix
+          service: gateway
+  tls: []
+
+autoscaling:
+  enabled: false
+
+networkPolicy:
+  enabled: false

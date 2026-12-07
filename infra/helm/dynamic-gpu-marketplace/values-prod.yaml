@@ -1,0 +1,63 @@
+imageTag: REPLACE_WITH_IMMUTABLE_RELEASE_TAG
+imagePullPolicy: IfNotPresent
+
+config:
+  environment: production
+  logLevel: INFO
+  tracingEnabled: true
+  tracingSamplingProbability: "0.1"
+
+secrets:
+  existingSecret: dgcm-runtime-secrets
+  create: false
+
+services:
+  gateway:
+    replicas: 3
+  identity:
+    replicas: 3
+  workload:
+    replicas: 3
+  marketplace:
+    replicas: 3
+  capacity:
+    replicas: 3
+  scheduler:
+    replicas: 3
+  checkpoint:
+    replicas: 3
+  billing:
+    replicas: 3
+  prediction:
+    replicas: 3
+  providerAgent:
+    enabled: false
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+  hosts:
+    - host: api.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: gateway
+  tls:
+    - secretName: dgcm-api-tls
+      hosts:
+        - api.example.com
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+
+terminationGracePeriodSeconds: 45

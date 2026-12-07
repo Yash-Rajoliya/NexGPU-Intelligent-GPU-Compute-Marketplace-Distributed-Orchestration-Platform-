@@ -1,0 +1,36 @@
+{{- $root := . -}}
+{{- $components := list
+  (dict "key" "gateway" "component" "gateway")
+  (dict "key" "identity" "component" "identity")
+  (dict "key" "workload" "component" "workload")
+  (dict "key" "marketplace" "component" "marketplace")
+  (dict "key" "capacity" "component" "capacity")
+  (dict "key" "scheduler" "component" "scheduler")
+  (dict "key" "checkpoint" "component" "checkpoint")
+  (dict "key" "billing" "component" "billing")
+  (dict "key" "prediction" "component" "prediction")
+-}}
+{{- range $item := $components }}
+{{- $svc := index $root.Values.services $item.key }}
+{{- if $svc.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $item.component }}
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    {{- include "dynamic-gpu-marketplace.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $item.component }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "dynamic-gpu-marketplace.selectorLabels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $item.component }}
+  ports:
+    - name: http
+      port: {{ $svc.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}
+{{- end }}
