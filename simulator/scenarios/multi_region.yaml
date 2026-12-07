@@ -1,0 +1,73 @@
+scenario:
+  name: multi-region
+  description: >-
+    Explore regional capacity distribution, placement locality,
+    price differences, and provider failure impact across regions.
+  seed: 202
+  start_time: "2026-01-01T00:00:00Z"
+  duration_seconds: 86400
+
+providers:
+  count: 18
+  regions:
+    - ap-south-1
+    - us-east-1
+    - eu-west-1
+  gpus_per_provider: 8
+  gpu_models:
+    - A10
+    - A100-40GB
+    - A100-80GB
+    - H100
+    - L4
+  reliability: 0.985
+
+workloads:
+  count: 500
+  arrival_interval_seconds: 120
+  tenant_count: 50
+  gpu_counts: [1, 2, 4, 8]
+  gpu_memory_gib: [16, 24, 40, 80]
+  duration_seconds:
+    min: 600
+    max: 14400
+  max_queue_wait_seconds: 1800
+  checkpointable_probability: 0.8
+
+marketplace:
+  demand_multiplier: 1.2
+  price_floor: 0.05
+  price_ceiling: 50.0
+  selection_strategy: lowest_cost
+  region_price_multipliers:
+    ap-south-1: 0.9
+    us-east-1: 1.0
+    eu-west-1: 1.1
+
+failures:
+  enabled: true
+  failure_rate_per_provider_hour: 0.04
+  mean_recovery_seconds: 600
+  regional_outage_probability: 0.01
+
+checkpoints:
+  enabled: true
+  interval_seconds: 600
+  synthetic_size_gib_per_gpu:
+    min: 1
+    max: 8
+
+scheduler:
+  strategy: cost_aware
+  gang_scheduling: true
+  require_same_provider: true
+  require_same_cluster: true
+  require_same_region: true
+  prefer_data_locality: true
+  retry_interval_seconds: 30
+
+outputs:
+  directory: simulator/output/multi-region
+  json: true
+  events_csv: true
+  placements_csv: true

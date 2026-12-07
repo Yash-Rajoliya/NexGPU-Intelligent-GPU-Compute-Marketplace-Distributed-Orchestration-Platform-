@@ -1,0 +1,39 @@
+{
+  "name": "spot-preemption",
+  "description": "High spot/preemptible GPU reclamation rate exercising checkpointing and retry recovery paths.",
+  "duration_seconds": 3600,
+  "seed": 1008,
+  "providers": {
+    "count": 4,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A10", "A100-40GB", "A100-80GB", "L4"]
+  },
+  "workloads": {
+    "count": 60,
+    "tenant_count": 15,
+    "arrival_interval_seconds": 40.0,
+    "gpu_counts": [1, 2, 4],
+    "memory_gib_values": [24, 40, 80],
+    "duration_seconds_range": [600, 2400],
+    "max_queue_wait_seconds": 900,
+    "checkpoint_interval_seconds": 120
+  },
+  "market": {
+    "demand_multiplier": 1.15,
+    "bid_aggressiveness": 0.95,
+    "spot_discount_ratio": 0.50,
+    "auction_interval_seconds": 20
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.05,
+    "mean_recovery_seconds": 180,
+    "spot_preemption_rate_per_hour": 0.60,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.82,
+    "max_p95_queue_wait_seconds": 600
+  }
+}

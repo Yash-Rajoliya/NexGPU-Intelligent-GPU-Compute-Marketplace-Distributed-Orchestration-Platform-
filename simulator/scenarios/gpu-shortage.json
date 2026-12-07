@@ -1,0 +1,39 @@
+{
+  "name": "gpu-shortage",
+  "description": "Constrained high-VRAM accelerator supply relative to incoming multi-GPU training requests.",
+  "duration_seconds": 3600,
+  "seed": 1003,
+  "providers": {
+    "count": 2,
+    "gpus_per_provider": 4,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1"],
+    "gpu_models": ["A100-80GB", "H100"]
+  },
+  "workloads": {
+    "count": 80,
+    "tenant_count": 20,
+    "arrival_interval_seconds": 30.0,
+    "gpu_counts": [2, 4, 8],
+    "memory_gib_values": [80],
+    "duration_seconds_range": [900, 3600],
+    "max_queue_wait_seconds": 1200,
+    "checkpoint_interval_seconds": 240
+  },
+  "market": {
+    "demand_multiplier": 1.65,
+    "bid_aggressiveness": 1.20,
+    "spot_discount_ratio": 0.90,
+    "auction_interval_seconds": 20
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.03,
+    "mean_recovery_seconds": 240,
+    "spot_preemption_rate_per_hour": 0.02,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.55,
+    "max_p95_queue_wait_seconds": 1100
+  }
+}

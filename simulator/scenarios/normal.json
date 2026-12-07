@@ -1,0 +1,39 @@
+{
+  "name": "normal",
+  "description": "Baseline steady-state GPU marketplace with balanced demand, healthy providers, and standard checkpoint cadence.",
+  "duration_seconds": 3600,
+  "seed": 1001,
+  "providers": {
+    "count": 4,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A10", "A100-40GB", "A100-80GB", "H100", "L4"]
+  },
+  "workloads": {
+    "count": 40,
+    "tenant_count": 10,
+    "arrival_interval_seconds": 60.0,
+    "gpu_counts": [1, 2, 4],
+    "memory_gib_values": [24, 40, 80],
+    "duration_seconds_range": [300, 2400],
+    "max_queue_wait_seconds": 600,
+    "checkpoint_interval_seconds": 300
+  },
+  "market": {
+    "demand_multiplier": 1.0,
+    "bid_aggressiveness": 1.0,
+    "spot_discount_ratio": 0.75,
+    "auction_interval_seconds": 30
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.02,
+    "mean_recovery_seconds": 120,
+    "spot_preemption_rate_per_hour": 0.0,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.90,
+    "max_p95_queue_wait_seconds": 300
+  }
+}

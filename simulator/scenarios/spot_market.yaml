@@ -1,0 +1,78 @@
+scenario:
+  name: spot-market
+  description: >-
+    Study price-sensitive scheduling, provider interruptions,
+    checkpoint recovery, and preemption in a volatile GPU market.
+  seed: 303
+  start_time: "2026-01-01T00:00:00Z"
+  duration_seconds: 43200
+
+providers:
+  count: 12
+  regions:
+    - ap-south-1
+    - us-east-1
+  gpus_per_provider: 8
+  gpu_models:
+    - A10
+    - A100-40GB
+    - A100-80GB
+    - H100
+    - L4
+  reliability: 0.97
+
+workloads:
+  count: 300
+  arrival_interval_seconds: 90
+  tenant_count: 40
+  gpu_counts: [1, 2, 4]
+  gpu_memory_gib: [16, 24, 40, 80]
+  duration_seconds:
+    min: 900
+    max: 10800
+  max_queue_wait_seconds: 1200
+  checkpointable_probability: 0.9
+
+marketplace:
+  demand_multiplier: 1.5
+  price_floor: 0.05
+  price_ceiling: 40.0
+  selection_strategy: lowest_cost
+  volatility:
+    enabled: true
+    update_interval_seconds: 300
+    demand_multiplier_min: 0.5
+    demand_multiplier_max: 2.5
+    maximum_change_fraction: 0.25
+
+failures:
+  enabled: true
+  failure_rate_per_provider_hour: 0.12
+  mean_recovery_seconds: 900
+  interruption_model: provider_failure
+
+checkpoints:
+  enabled: true
+  interval_seconds: 300
+  synthetic_size_gib_per_gpu:
+    min: 1
+    max: 8
+  restore_cost_included: true
+
+scheduler:
+  strategy: cost_aware
+  gang_scheduling: true
+  require_same_provider: true
+  require_same_cluster: true
+  require_same_region: true
+  preemption:
+    enabled: true
+    protect_non_checkpointable: true
+    minimum_runtime_before_preemption_seconds: 300
+  retry_interval_seconds: 15
+
+outputs:
+  directory: simulator/output/spot-market
+  json: true
+  events_csv: true
+  placements_csv: true

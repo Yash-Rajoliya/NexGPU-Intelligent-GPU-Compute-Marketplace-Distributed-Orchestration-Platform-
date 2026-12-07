@@ -1,0 +1,39 @@
+{
+  "name": "provider-outage",
+  "description": "Repeated provider node and cluster outages with extended recovery windows across active marketplace pools.",
+  "duration_seconds": 3600,
+  "seed": 1005,
+  "providers": {
+    "count": 4,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A10", "A100-80GB", "H100"]
+  },
+  "workloads": {
+    "count": 50,
+    "tenant_count": 15,
+    "arrival_interval_seconds": 45.0,
+    "gpu_counts": [1, 2, 4],
+    "memory_gib_values": [24, 80],
+    "duration_seconds_range": [600, 2400],
+    "max_queue_wait_seconds": 900,
+    "checkpoint_interval_seconds": 180
+  },
+  "market": {
+    "demand_multiplier": 1.35,
+    "bid_aggressiveness": 1.10,
+    "spot_discount_ratio": 0.80,
+    "auction_interval_seconds": 30
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.50,
+    "mean_recovery_seconds": 480,
+    "spot_preemption_rate_per_hour": 0.0,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.75,
+    "max_p95_queue_wait_seconds": 700
+  }
+}

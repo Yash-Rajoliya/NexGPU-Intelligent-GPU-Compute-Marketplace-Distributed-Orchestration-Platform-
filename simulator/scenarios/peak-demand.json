@@ -1,0 +1,39 @@
+{
+  "name": "peak-demand",
+  "description": "High-concurrency training surge driving elevated demand multipliers, tighter queue SLAs, and competitive bidding.",
+  "duration_seconds": 3600,
+  "seed": 1002,
+  "providers": {
+    "count": 5,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A100-80GB", "H100", "H200"]
+  },
+  "workloads": {
+    "count": 120,
+    "tenant_count": 25,
+    "arrival_interval_seconds": 20.0,
+    "gpu_counts": [2, 4, 8],
+    "memory_gib_values": [40, 80],
+    "duration_seconds_range": [600, 3600],
+    "max_queue_wait_seconds": 900,
+    "checkpoint_interval_seconds": 240
+  },
+  "market": {
+    "demand_multiplier": 1.85,
+    "bid_aggressiveness": 1.25,
+    "spot_discount_ratio": 0.85,
+    "auction_interval_seconds": 15
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.04,
+    "mean_recovery_seconds": 180,
+    "spot_preemption_rate_per_hour": 0.05,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.75,
+    "max_p95_queue_wait_seconds": 750
+  }
+}

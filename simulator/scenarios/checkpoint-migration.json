@@ -1,0 +1,41 @@
+{
+  "name": "checkpoint-migration",
+  "description": "Long-running checkpointed workloads migrating across nodes and clusters under preemption and health degradation.",
+  "duration_seconds": 5400,
+  "seed": 1009,
+  "providers": {
+    "count": 4,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A100-80GB", "H100"]
+  },
+  "workloads": {
+    "count": 30,
+    "tenant_count": 10,
+    "arrival_interval_seconds": 90.0,
+    "gpu_counts": [2, 4, 8],
+    "memory_gib_values": [80],
+    "duration_seconds_range": [1800, 4800],
+    "max_queue_wait_seconds": 1200,
+    "checkpoint_interval_seconds": 150,
+    "checkpointable_ratio": 1.0
+  },
+  "market": {
+    "demand_multiplier": 1.25,
+    "bid_aggressiveness": 1.10,
+    "spot_discount_ratio": 0.70,
+    "auction_interval_seconds": 30
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.20,
+    "mean_recovery_seconds": 240,
+    "spot_preemption_rate_per_hour": 0.30,
+    "migration_enabled": true,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.85,
+    "max_p95_queue_wait_seconds": 700
+  }
+}

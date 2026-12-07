@@ -1,0 +1,41 @@
+{
+  "name": "regional-outage",
+  "description": "Zone/region-level capacity blackout shifting demand and failover migrations to surviving regions.",
+  "duration_seconds": 3600,
+  "seed": 1006,
+  "providers": {
+    "count": 6,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A100-40GB", "A100-80GB", "H100"]
+  },
+  "workloads": {
+    "count": 60,
+    "tenant_count": 15,
+    "arrival_interval_seconds": 40.0,
+    "gpu_counts": [1, 2, 4],
+    "memory_gib_values": [40, 80],
+    "duration_seconds_range": [600, 2400],
+    "max_queue_wait_seconds": 900,
+    "checkpoint_interval_seconds": 180
+  },
+  "market": {
+    "demand_multiplier": 1.45,
+    "bid_aggressiveness": 1.15,
+    "spot_discount_ratio": 0.80,
+    "auction_interval_seconds": 25
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.25,
+    "mean_recovery_seconds": 600,
+    "spot_preemption_rate_per_hour": 0.0,
+    "affected_regions": ["ap-south-1"],
+    "region_outage_start_second": 600,
+    "region_outage_duration_seconds": 1200
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.78,
+    "max_p95_queue_wait_seconds": 750
+  }
+}

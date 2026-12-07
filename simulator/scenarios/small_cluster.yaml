@@ -1,0 +1,63 @@
+scenario:
+  name: small-cluster
+  description: >-
+    Validate baseline scheduling, GPU allocation, cost estimation,
+    queue behavior, and basic provider failure recovery.
+  seed: 42
+  start_time: "2026-01-01T00:00:00Z"
+  duration_seconds: 14400
+
+providers:
+  count: 3
+  regions:
+    - ap-south-1
+  gpus_per_provider: 4
+  gpu_models:
+    - A10
+    - A100-40GB
+    - L4
+  reliability: 0.98
+
+workloads:
+  count: 30
+  arrival_interval_seconds: 60
+  tenant_count: 5
+  gpu_counts: [1, 2, 4]
+  gpu_memory_gib: [16, 24, 40]
+  duration_seconds:
+    min: 300
+    max: 3600
+  max_queue_wait_seconds: 900
+  checkpointable_probability: 0.75
+
+marketplace:
+  demand_multiplier: 1.0
+  price_floor: 0.05
+  price_ceiling: 20.0
+  selection_strategy: lowest_cost
+
+failures:
+  enabled: true
+  failure_rate_per_provider_hour: 0.02
+  mean_recovery_seconds: 180
+
+checkpoints:
+  enabled: true
+  interval_seconds: 300
+  synthetic_size_gib_per_gpu:
+    min: 1
+    max: 8
+
+scheduler:
+  strategy: cost_aware
+  gang_scheduling: true
+  require_same_provider: true
+  require_same_cluster: true
+  require_same_region: true
+  retry_interval_seconds: 30
+
+outputs:
+  directory: simulator/output/small-cluster
+  json: true
+  events_csv: true
+  placements_csv: true

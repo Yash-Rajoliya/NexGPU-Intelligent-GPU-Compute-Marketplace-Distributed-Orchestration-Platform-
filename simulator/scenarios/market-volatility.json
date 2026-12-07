@@ -1,0 +1,40 @@
+{
+  "name": "market-volatility",
+  "description": "Rapid price swings, fluctuating demand multipliers, and divergent tenant bid aggressiveness.",
+  "duration_seconds": 3600,
+  "seed": 1007,
+  "providers": {
+    "count": 4,
+    "gpus_per_provider": 8,
+    "clusters_per_provider": 1,
+    "regions": ["ap-south-1", "us-east-1", "eu-west-1"],
+    "gpu_models": ["A10", "A100-40GB", "A100-80GB", "H100", "L4"]
+  },
+  "workloads": {
+    "count": 75,
+    "tenant_count": 20,
+    "arrival_interval_seconds": 35.0,
+    "gpu_counts": [1, 2, 4],
+    "memory_gib_values": [24, 40, 80],
+    "duration_seconds_range": [300, 3000],
+    "max_queue_wait_seconds": 900,
+    "checkpoint_interval_seconds": 240
+  },
+  "market": {
+    "demand_multiplier": 1.30,
+    "demand_swing_amplitude": 0.65,
+    "bid_aggressiveness": 1.0,
+    "spot_discount_ratio": 0.65,
+    "auction_interval_seconds": 15
+  },
+  "faults": {
+    "failure_rate_per_hour": 0.05,
+    "mean_recovery_seconds": 180,
+    "spot_preemption_rate_per_hour": 0.10,
+    "affected_regions": []
+  },
+  "expected_invariants": {
+    "min_completion_rate": 0.80,
+    "max_p95_queue_wait_seconds": 600
+  }
+}
