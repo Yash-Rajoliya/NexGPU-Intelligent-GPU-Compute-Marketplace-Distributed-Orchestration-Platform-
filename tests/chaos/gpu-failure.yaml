@@ -1,0 +1,17 @@
+# Chaos Mesh: kill one disposable GPU workload pod.
+# This tests workload interruption handling, not a physical GPU hardware fault.
+# Target only a workload deliberately deployed for chaos testing.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: dgcm-gpu-workload-failure
+  namespace: dgcm-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      app: dgcm-gpu-chaos-workload
+  duration: "30s"

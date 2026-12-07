@@ -1,0 +1,16 @@
+# Chaos Mesh: stop the kubelet briefly on one dedicated chaos-test node.
+# HIGH IMPACT: all workloads on the selected node may become unavailable.
+# Use only a disposable worker with no production or critical workloads.
+# Verify the node name before applying this manifest.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NodeChaos
+metadata:
+  name: dgcm-node-failure
+  namespace: dgcm-chaos
+spec:
+  action: kubelet-stop
+  mode: one
+  selector:
+    nodes:
+      - dgcm-chaos-worker-1
+  duration: "30s"

@@ -1,0 +1,25 @@
+# Chaos Mesh: simulate a network partition between two test regions.
+# Both region groups must be represented by pods in dgcm-chaos.
+# This is a label-scoped network partition, not a real cloud-region shutdown.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: dgcm-region-partition
+  namespace: dgcm-chaos
+spec:
+  action: partition
+  mode: all
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      dgcm.io/region: region-a
+  direction: both
+  target:
+    mode: all
+    selector:
+      namespaces:
+        - dgcm-chaos
+      labelSelectors:
+        dgcm.io/region: region-b
+  duration: "60s"

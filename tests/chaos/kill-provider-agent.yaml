@@ -1,0 +1,16 @@
+# Chaos Mesh: terminate one test provider-agent pod.
+# Recovery expectation: agent restarts; heartbeat freshness recovers.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: dgcm-kill-provider-agent
+  namespace: dgcm-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      app: dgcm-provider-agent
+  duration: "30s"

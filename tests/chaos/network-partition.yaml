@@ -1,0 +1,79 @@
+apiVersion: dgcm.chaos.io/v1alpha1
+kind: ChaosScenario
+metadata:
+  name: network-partition
+  labels:
+    suite: infrastructure-and-gpu-chaos
+    category: network
+spec:
+  description: >
+    Simulates asymmetric and bidirectional network partitions across GPU worker nodes,
+    provider agents, and control-plane services (scheduler, capacity registry, checkpoint
+    coordinator) while verifying split-brain fencing, checkpoint durability, and graceful
+    failover.
+  duration: 15m
+  seed: 20261207
+  faults:
+    - name: worker-to-scheduler-partition
+      type: network_partition
+      startAfter: 1m
+      duration: 4m
+      target:
+        selector:
+          component: gpu-worker-node
+          region: ap-south-1
+        count: "50%"
+      direction: both
+      packetLossPercent: 100
+      latencyMs: 0
+      jitterMs: 0
+
+    - name: provider-agent-degraded-link
+      type: network_degradation
+      startAfter: 2m
+      duration: 6m
+      target:
+        selector:
+          component: provider-agent
+        count: 2
+      direction: egress
+      packetLossPercent: 15
+      latencyMs: 350
+      jitterMs: 120
+
+    - name: cross-zone-checkpoint-throttling
+      type: network_delay
+      startAfter: 5m
+      duration: 5m
+      target:
+        selector:
+          component: checkpoint-service
+        count: all
+      direction: both
+      latencyMs: 600
+      jitterMs: 150
+
+  steadyStateHypothesis:
+    title: Control plane remains consistent and healthy workloads progress
+    probeInterval: 15s
+    probes:
+      - name: capacity-registry-available
+        type: http
+        endpoint: /api/v1/capacity/health
+        expectedStatus: 200
+        tolerance: 2
+      - name: scheduler-lease-consistency
+        type: metric
+        query: dgcm_scheduler_split_brain_conflicts_total
+        comparator: "=="
+        threshold: 0
+      - name: checkpoint-integrity-verified
+        type: metric
+        query: dgcm_checkpoint_checksum_mismatches_total
+        comparator: "<="
+        threshold: 0
+
+  rollback:
+    restoreNetworkRulesOnCompletion: true
+    drainOrphanedLeasesAfterSeconds: 30
+    reconcileProviderHeartbeats: true

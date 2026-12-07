@@ -1,0 +1,17 @@
+# Chaos Mesh: kill one disposable PostgreSQL test pod.
+# This tests restart/reconnection handling, not a complete database outage.
+# Never target production or a shared persistent database.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: dgcm-database-failure
+  namespace: dgcm-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      app: dgcm-postgres-test
+  duration: "30s"

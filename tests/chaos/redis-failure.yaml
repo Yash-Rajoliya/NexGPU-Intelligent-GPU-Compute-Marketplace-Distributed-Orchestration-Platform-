@@ -1,0 +1,16 @@
+# Chaos Mesh: kill one disposable Redis test pod.
+# Recovery expectation: cache reconnects; correctness does not depend on stale cache.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: dgcm-redis-failure
+  namespace: dgcm-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      app: dgcm-redis-test
+  duration: "30s"

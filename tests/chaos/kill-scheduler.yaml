@@ -1,0 +1,19 @@
+# Chaos Mesh: kill one disposable scheduler pod.
+# Prerequisites: a test scheduler pod labelled app=dgcm-scheduler.
+# Recovery expectation: scheduler replicas recover and queued work is reconciled.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: dgcm-kill-scheduler
+  namespace: dgcm-chaos
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - dgcm-chaos
+    labelSelectors:
+      app: dgcm-scheduler
+  duration: "30s"
+  scheduler:
+    cron: "@every 24h"
