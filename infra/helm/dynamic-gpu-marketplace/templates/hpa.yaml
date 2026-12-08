@@ -1,70 +1,43 @@
-{{- if .Values.autoscaling.enabled }}
-{{- $root := . }}
-{{- $components := list
-  (dict "key" "gateway" "component" "gateway")
-  (dict "key" "identity" "component" "identity")
-  (dict "key" "workload" "component" "workload")
-  (dict "key" "marketplace" "component" "marketplace")
-  (dict "key" "capacity" "component" "capacity")
-  (dict "key" "scheduler" "component" "scheduler")
-  (dict "key" "checkpoint" "component" "checkpoint")
-  (dict "key" "billing" "component" "billing")
-  (dict "key" "prediction" "component" "prediction")
+{{- if .Values.hpa.enabled }}
+{{- $fullname := include "dynamic-gpu-marketplace.fullname" . -}}
+{{- $chartName := .Chart.Name -}}
+{{- $hpaMap := dict
+  "apiGateway" (dict "name" "api-gateway" "namespace" .Values.namespaces.marketplace "cfg" .Values.hpa.targets.apiGateway)
+  "marketplaceService" (dict "name" "marketplace-service" "namespace" .Values.namespaces.marketplace "cfg" .Values.hpa.targets.marketplaceService)
+  "schedulerService" (dict "name" "scheduler-service" "namespace" .Values.namespaces.compute "cfg" .Values.hpa.targets.schedulerService)
+  "capacityService" (dict "name" "capacity-service" "namespace" .Values.namespaces.compute "cfg" .Values.hpa.targets.capacityService)
 -}}
-{{- range $item := $components }}
-{{- $svc := index $root.Values.services $item.key }}
-{{- if and $svc.enabled (hasKey $svc "autoscaling") $svc.autoscaling.enabled }}
+{{- range $k, $item := $hpaMap }}
+{{- $svc := index $.Values.services $k }}
+{{- if and $svc $svc.enabled $item.cfg }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $item.component }}
-  namespace: {{ $root.Release.Namespace }}
+  name: {{ $item.name }}-hpa
+  namespace: {{ $item.namespace }}
   labels:
-    {{- include "dynamic-gpu-marketplace.labels" $root | nindent 4 }}
-    app.kubernetes.io/component: {{ $item.component }}
+    app.kubernetes.io/part-of: {{ $chartName }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $item.component }}
-  minReplicas: {{ $svc.autoscaling.minReplicas | default $root.Values.autoscaling.minReplicas }}
-  maxReplicas: {{ $svc.autoscaling.maxReplicas | default $root.Values.autoscaling.maxReplicas }}
+    name: {{ $item.name }}
+  minReplicas: {{ $item.cfg.minReplicas }}
+  maxReplicas: {{ $item.cfg.maxReplicas }}
   metrics:
-    {{- if $svc.autoscaling.targetCPUUtilizationPercentage }}
     - type: Resource
       resource:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: {{ $svc.autoscaling.targetCPUUtilizationPercentage }}
-    {{- end }}
-    {{- if $svc.autoscaling.targetMemoryUtilizationPercentage }}
+          averageUtilization: {{ $item.cfg.cpuUtilization }}
     - type: Resource
       resource:
         name: memory
         target:
           type: Utilization
-          averageUtilization: {{ $svc.autoscaling.targetMemoryUtilizationPercentage }}
-    {{- end }}
-  behavior:
-    scaleUp:
-      stabilizationWindowSeconds: 0
-      selectPolicy: Max
-      policies:
-        - type: Percent
-          value: 100
-          periodSeconds: 60
-        - type: Pods
-          value: 4
-          periodSeconds: 60
-    scaleDown:
-      stabilizationWindowSeconds: 300
-      selectPolicy: Min
-      policies:
-        - type: Percent
-          value: 25
-          periodSeconds: 60
+          averageUtilization: {{ $item.cfg.memoryUtilization }}
 {{- end }}
 {{- end }}
 {{- end }}

@@ -1,177 +1,50 @@
-nameOverride: ""
-fullnameOverride: ""
+global:
+  environment: development
+  region: ap-south-1
+  imageRegistry: ghcr.io/dgcm
+  imagePullPolicy: IfNotPresent
 
-imageRegistry: ghcr.io/REPLACE_WITH_ORG/dynamic-gpu-marketplace
-imageTag: REPLACE_WITH_TAG
-imagePullPolicy: IfNotPresent
-imagePullSecrets: []
-
-replicaCount: 2
+namespaces:
+  marketplace: dgcm-marketplace
+  compute: dgcm-compute
+  observability: dgcm-observability
 
 config:
-  environment: kubernetes
   logLevel: INFO
-  tracingEnabled: true
-  tracingSamplingProbability: "0.1"
-
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 10001
-  runAsGroup: 10001
-  seccompProfile:
-    type: RuntimeDefault
-
-containerSecurityContext:
-  allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: true
-  capabilities:
-    drop:
-      - ALL
-
-serviceAccount:
-  create: true
-  name: ""
-  automount: false
-
-rbac:
-  create: false
+  defaultRegion: ap-south-1
+  postgres:
+    host: dgcm-postgres.dgcm-marketplace.svc.cluster.local
+    port: "5432"
+    database: dgcm_ledger
+  redis:
+    host: dgcm-redis.dgcm-marketplace.svc.cluster.local
+    port: "6379"
+  kafka:
+    bootstrapServers: dgcm-kafka-0.dgcm-kafka.dgcm-marketplace.svc.cluster.local:9092
+    securityProtocol: PLAINTEXT
+  checkpoint:
+    bucket: dgcm-checkpoints-dev
+    signingSalt: dev-checkpoint-signing-salt
+  scheduler:
+    strategy: STRICT_PACK
+    pollIntervalMs: "500"
+    preemptionEnabled: "true"
+    checkpointBeforePreempt: "true"
+    internalToken: dev-scheduler-internal-token
 
 secrets:
-  existingSecret: dgcm-runtime-secrets
-  create: false
-  data: {}
+  jwtSigningKey: dev-jwt-signing-key-change-in-prod
+  postgresUser: dgcm_admin
+  postgresPassword: dev-db-password-change-in-prod
+  redisPassword: ""
 
 services:
-  gateway:
+  apiGateway:
     enabled: true
-    name: api-gateway
+    namespace: dgcm-marketplace
     image: api-gateway
-    replicas: 2
+    tag: latest
     port: 8080
-    resources:
-      requests:
-        cpu: 250m
-        memory: 512Mi
-      limits:
-        cpu: "1"
-        memory: 1Gi
-
-  identity:
-    enabled: true
-    name: identity-service
-    image: identity-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 250m
-        memory: 512Mi
-      limits:
-        cpu: "1"
-        memory: 1Gi
-
-  workload:
-    enabled: true
-    name: workload-service
-    image: workload-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 300m
-        memory: 512Mi
-      limits:
-        cpu: "2"
-        memory: 2Gi
-
-  marketplace:
-    enabled: true
-    name: marketplace-service
-    image: marketplace-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 300m
-        memory: 512Mi
-      limits:
-        cpu: "2"
-        memory: 2Gi
-
-  capacity:
-    enabled: true
-    name: capacity-service
-    image: capacity-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 300m
-        memory: 512Mi
-      limits:
-        cpu: "2"
-        memory: 2Gi
-
-  scheduler:
-    enabled: true
-    name: scheduler-service
-    image: scheduler-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: "1"
-        memory: 1Gi
-      limits:
-        cpu: "4"
-        memory: 4Gi
-
-  checkpoint:
-    enabled: true
-    name: checkpoint-service
-    image: checkpoint-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 500m
-        memory: 1Gi
-      limits:
-        cpu: "2"
-        memory: 4Gi
-
-  billing:
-    enabled: true
-    name: billing-service
-    image: billing-service
-    replicas: 2
-    port: 8080
-    resources:
-      requests:
-        cpu: 300m
-        memory: 512Mi
-      limits:
-        cpu: "2"
-        memory: 2Gi
-
-  prediction:
-    enabled: true
-    name: prediction-service
-    image: prediction-service
-    replicas: 2
-    port: 8000
-    resources:
-      requests:
-        cpu: 500m
-        memory: 1Gi
-      limits:
-        cpu: "2"
-        memory: 4Gi
-
-  providerAgent:
-    enabled: false
-    name: provider-agent
-    image: provider-agent
     replicas: 1
     resources:
       requests:
@@ -180,29 +53,155 @@ services:
       limits:
         cpu: 500m
         memory: 512Mi
+  identityService:
+    enabled: true
+    namespace: dgcm-marketplace
+    image: identity-service
+    tag: latest
+    port: 8081
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  workloadService:
+    enabled: true
+    namespace: dgcm-compute
+    image: workload-service
+    tag: latest
+    port: 8082
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  marketplaceService:
+    enabled: true
+    namespace: dgcm-marketplace
+    image: marketplace-service
+    tag: latest
+    port: 8083
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  capacityService:
+    enabled: true
+    namespace: dgcm-compute
+    image: capacity-service
+    tag: latest
+    port: 8084
+    replicas: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  schedulerService:
+    enabled: true
+    namespace: dgcm-compute
+    image: scheduler-service
+    tag: latest
+    port: 8085
+    grpcPort: 9085
+    replicas: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  billingService:
+    enabled: true
+    namespace: dgcm-marketplace
+    image: billing-service
+    tag: latest
+    port: 8086
+    replicas: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  checkpointService:
+    enabled: true
+    namespace: dgcm-compute
+    image: checkpoint-service
+    tag: latest
+    port: 8087
+    replicas: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  predictionService:
+    enabled: true
+    namespace: dgcm-compute
+    image: prediction-service
+    tag: latest
+    port: 8088
+    replicas: 1
+    resources:
+      requests:
+        cpu: 150m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
 
-service:
-  type: ClusterIP
+hpa:
+  enabled: false
+  targets:
+    apiGateway:
+      minReplicas: 1
+      maxReplicas: 6
+      cpuUtilization: 70
+      memoryUtilization: 80
+    marketplaceService:
+      minReplicas: 1
+      maxReplicas: 4
+      cpuUtilization: 70
+      memoryUtilization: 80
+    schedulerService:
+      minReplicas: 1
+      maxReplicas: 4
+      cpuUtilization: 65
+      memoryUtilization: 75
+    capacityService:
+      minReplicas: 1
+      maxReplicas: 4
+      cpuUtilization: 70
+      memoryUtilization: 80
+
+networkPolicy:
+  enabled: false
+  vpcCidr: 10.20.0.0/16
 
 ingress:
   enabled: false
   className: nginx
-  annotations: {}
-  tls: []
-  hosts: []
+  host: api.dgcm.local
+  tlsSecretName: dgcm-gateway-tls
 
-autoscaling:
+certManager:
   enabled: false
-  minReplicas: 2
-  maxReplicas: 10
-  targetCPUUtilizationPercentage: 70
-  targetMemoryUtilizationPercentage: 80
-
-networkPolicy:
-  enabled: false
-
-nodeSelector: {}
-tolerations: []
-affinity: {}
-
-terminationGracePeriodSeconds: 30
+  clusterIssuer: dgcm-letsencrypt-prod
+  acmeEmail: ops@dgcm.local

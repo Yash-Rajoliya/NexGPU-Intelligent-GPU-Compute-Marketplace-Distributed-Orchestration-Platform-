@@ -1,53 +1,47 @@
+{{- if .Values.certManager.enabled }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.certManager.clusterIssuer }}
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: {{ .Values.certManager.acmeEmail }}
+    privateKeySecretRef:
+      name: {{ include "dynamic-gpu-marketplace.fullname" . }}-acme-account-key
+    solvers:
+      - http01:
+          ingress:
+            class: {{ .Values.ingress.className }}
+{{- end }}
 {{- if .Values.ingress.enabled }}
-{{- $root := . }}
-{{- range $rule := .Values.ingress.hosts }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $rule.host | replace "." "-" }}
-  namespace: {{ $root.Release.Namespace }}
-  labels:
-    {{- include "dynamic-gpu-marketplace.labels" $root | nindent 4 }}
-  {{- with $root.Values.ingress.annotations }}
+  name: {{ include "dynamic-gpu-marketplace.fullname" . }}-gateway-ingress
+  namespace: {{ .Values.namespaces.marketplace }}
   annotations:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
+    kubernetes.io/ingress.class: {{ .Values.ingress.className }}
+    {{- if .Values.certManager.enabled }}
+    cert-manager.io/cluster-issuer: {{ .Values.certManager.clusterIssuer }}
+    {{- end }}
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
-  ingressClassName: {{ $root.Values.ingress.className | default "nginx" | quote }}
-  {{- if $root.Values.ingress.tls }}
+  ingressClassName: {{ .Values.ingress.className }}
   tls:
-    {{- range $tls := $root.Values.ingress.tls }}
-    {{- if or (not $tls.hosts) (has $rule.host $tls.hosts) }}
     - hosts:
-        {{- if $tls.hosts }}
-        {{- toYaml $tls.hosts | nindent 8 }}
-        {{- else }}
-        - {{ $rule.host | quote }}
-        {{- end }}
-      secretName: {{ $tls.secretName }}
-    {{- end }}
-    {{- end }}
-  {{- end }}
+        - {{ .Values.ingress.host }}
+      secretName: {{ .Values.ingress.tlsSecretName }}
   rules:
-    - host: {{ $rule.host | quote }}
+    - host: {{ .Values.ingress.host }}
       http:
         paths:
-          {{- range $path := $rule.paths }}
-          {{- $backend := index $root.Values.services $path.service }}
-          {{- if not $backend }}
-          {{- fail (printf "ingress path references unknown service key %q" $path.service) }}
-          {{- end }}
-          {{- if not $backend.enabled }}
-          {{- fail (printf "ingress path references disabled service key %q" $path.service) }}
-          {{- end }}
-          - path: {{ $path.path | default "/" | quote }}
-            pathType: {{ $path.pathType | default "Prefix" }}
+          - path: /
+            pathType: Prefix
             backend:
               service:
-                name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $path.service }}
+                name: api-gateway
                 port:
-                  number: {{ $backend.port }}
-          {{- end }}
-{{- end }}
+                  number: 8080
 {{- end }}

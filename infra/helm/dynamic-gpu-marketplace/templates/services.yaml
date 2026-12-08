@@ -1,36 +1,74 @@
 {{- $root := . -}}
-{{- $components := list
-  (dict "key" "gateway" "component" "gateway")
-  (dict "key" "identity" "component" "identity")
-  (dict "key" "workload" "component" "workload")
-  (dict "key" "marketplace" "component" "marketplace")
-  (dict "key" "capacity" "component" "capacity")
-  (dict "key" "scheduler" "component" "scheduler")
-  (dict "key" "checkpoint" "component" "checkpoint")
-  (dict "key" "billing" "component" "billing")
-  (dict "key" "prediction" "component" "prediction")
--}}
-{{- range $item := $components }}
-{{- $svc := index $root.Values.services $item.key }}
+{{- $fullname := include "dynamic-gpu-marketplace.fullname" . -}}
+{{- $registry := .Values.global.imageRegistry -}}
+{{- $pullPolicy := .Values.global.imagePullPolicy -}}
+{{- range $key, $svc := .Values.services -}}
 {{- if $svc.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $svc.image }}
+  namespace: {{ $svc.namespace }}
+  labels:
+    app: {{ $svc.image }}
+    app.kubernetes.io/part-of: {{ $root.Chart.Name }}
+    app.kubernetes.io/managed-by: {{ $root.Release.Service }}
+spec:
+  replicas: {{ $svc.replicas | default 1 }}
+  selector:
+    matchLabels:
+      app: {{ $svc.image }}
+  template:
+    metadata:
+      labels:
+        app: {{ $svc.image }}
+        dgcm.io/tier: {{ if eq $svc.namespace $root.Values.namespaces.compute }}compute-control{{ else }}core{{ end }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $svc.image }}
+          image: "{{ $registry }}/{{ $svc.image }}:{{ $svc.tag | default "latest" }}"
+          imagePullPolicy: {{ $pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+            {{- if $svc.grpcPort }}
+            - name: grpc
+              containerPort: {{ $svc.grpcPort }}
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ if eq $svc.namespace $root.Values.namespaces.compute }}{{ $fullname }}-compute-config{{ else }}{{ $fullname }}-config{{ end }}
+            - secretRef:
+                name: {{ if eq $svc.namespace $root.Values.namespaces.compute }}{{ $fullname }}-compute-secrets{{ else }}{{ $fullname }}-secrets{{ end }}
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "dynamic-gpu-marketplace.fullname" $root }}-{{ $item.component }}
-  namespace: {{ $root.Release.Namespace }}
+  name: {{ $svc.image }}
+  namespace: {{ $svc.namespace }}
   labels:
-    {{- include "dynamic-gpu-marketplace.labels" $root | nindent 4 }}
-    app.kubernetes.io/component: {{ $item.component }}
+    app: {{ $svc.image }}
+    app.kubernetes.io/part-of: {{ $root.Chart.Name }}
 spec:
   type: ClusterIP
   selector:
-    {{- include "dynamic-gpu-marketplace.selectorLabels" $root | nindent 4 }}
-    app.kubernetes.io/component: {{ $item.component }}
+    app: {{ $svc.image }}
   ports:
     - name: http
       port: {{ $svc.port }}
-      targetPort: http
-      protocol: TCP
+      targetPort: {{ $svc.port }}
+    {{- if $svc.grpcPort }}
+    - name: grpc
+      port: {{ $svc.grpcPort }}
+      targetPort: {{ $svc.grpcPort }}
+    {{- end }}
 {{- end }}
 {{- end }}

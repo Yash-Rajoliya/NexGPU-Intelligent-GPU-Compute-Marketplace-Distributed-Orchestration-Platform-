@@ -1,0 +1,66 @@
+global:
+  environment: staging
+  region: ap-south-1
+  imagePullPolicy: IfNotPresent
+
+config:
+  logLevel: INFO
+  defaultRegion: ap-south-1
+  checkpoint:
+    bucket: dgcm-checkpoints-staging
+
+services:
+  apiGateway:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+  marketplaceService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+  schedulerService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 300m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1Gi
+  capacityService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+
+hpa:
+  enabled: true
+
+networkPolicy:
+  enabled: true
+  vpcCidr: 10.20.0.0/16
+
+ingress:
+  enabled: true
+  className: nginx
+  host: staging.api.dgcm.local
+  tlsSecretName: dgcm-gateway-tls-staging
+
+certManager:
+  enabled: true
+  clusterIssuer: dgcm-letsencrypt-staging
+  acmeEmail: staging-ops@dgcm.local

@@ -2,16 +2,41 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "dynamic-gpu-marketplace.fullname" . }}-config
+  namespace: {{ .Values.namespaces.marketplace }}
   labels:
-    {{- include "dynamic-gpu-marketplace.labels" . | nindent 4 }}
+    app.kubernetes.io/part-of: {{ .Chart.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
 data:
-  SPRING_PROFILES_ACTIVE: {{ .Values.config.environment | quote }}
-  DGCM_ENVIRONMENT: {{ .Values.config.environment | quote }}
-  DGCM_SERVICE_NAMESPACE: {{ .Release.Namespace | quote }}
   LOG_LEVEL: {{ .Values.config.logLevel | quote }}
-  DGCM_TRACING_ENABLED: {{ .Values.config.tracingEnabled | quote }}
-  DGCM_TRACING_SAMPLING_PROBABILITY: {{ .Values.config.tracingSamplingProbability | quote }}
-  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus"
-  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
-  MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: "never"
-  SERVER_SHUTDOWN: "graceful"
+  ENVIRONMENT: {{ .Values.global.environment | quote }}
+  DEFAULT_REGION: {{ .Values.config.defaultRegion | quote }}
+  POSTGRES_HOST: {{ .Values.config.postgres.host | quote }}
+  POSTGRES_PORT: {{ .Values.config.postgres.port | quote }}
+  POSTGRES_DB: {{ .Values.config.postgres.database | quote }}
+  REDIS_HOST: {{ .Values.config.redis.host | quote }}
+  REDIS_PORT: {{ .Values.config.redis.port | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.config.kafka.bootstrapServers | quote }}
+  KAFKA_SECURITY_PROTOCOL: {{ .Values.config.kafka.securityProtocol | quote }}
+  CHECKPOINT_BUCKET: {{ .Values.config.checkpoint.bucket | quote }}
+  SCHEDULER_STRATEGY: {{ .Values.config.scheduler.strategy | quote }}
+  SCHEDULER_POLL_INTERVAL_MS: {{ .Values.config.scheduler.pollIntervalMs | quote }}
+  SCHEDULER_PREEMPTION_ENABLED: {{ .Values.config.scheduler.preemptionEnabled | quote }}
+  SCHEDULER_CHECKPOINT_BEFORE_PREEMPT: {{ .Values.config.scheduler.checkpointBeforePreempt | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "dynamic-gpu-marketplace.fullname" . }}-compute-config
+  namespace: {{ .Values.namespaces.compute }}
+  labels:
+    app.kubernetes.io/part-of: {{ .Chart.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  ENVIRONMENT: {{ .Values.global.environment | quote }}
+  DEFAULT_REGION: {{ .Values.config.defaultRegion | quote }}
+  CHECKPOINT_BUCKET: {{ .Values.config.checkpoint.bucket | quote }}
+  SCHEDULER_STRATEGY: {{ .Values.config.scheduler.strategy | quote }}
+  SCHEDULER_POLL_INTERVAL_MS: {{ .Values.config.scheduler.pollIntervalMs | quote }}
+  SCHEDULER_PREEMPTION_ENABLED: {{ .Values.config.scheduler.preemptionEnabled | quote }}
+  SCHEDULER_CHECKPOINT_BEFORE_PREEMPT: {{ .Values.config.scheduler.checkpointBeforePreempt | quote }}

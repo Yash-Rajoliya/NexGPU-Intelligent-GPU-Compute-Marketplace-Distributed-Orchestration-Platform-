@@ -1,63 +1,132 @@
-imageTag: REPLACE_WITH_IMMUTABLE_RELEASE_TAG
-imagePullPolicy: IfNotPresent
+global:
+  environment: production
+  region: ap-south-1
+  imagePullPolicy: Always
 
 config:
-  environment: production
-  logLevel: INFO
-  tracingEnabled: true
-  tracingSamplingProbability: "0.1"
-
-secrets:
-  existingSecret: dgcm-runtime-secrets
-  create: false
+  logLevel: WARN
+  defaultRegion: ap-south-1
+  checkpoint:
+    bucket: dgcm-checkpoints-prod
 
 services:
-  gateway:
+  apiGateway:
     replicas: 3
-  identity:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 512Mi
+      limits:
+        cpu: 2000m
+        memory: 1Gi
+  identityService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 300m
+        memory: 384Mi
+      limits:
+        cpu: 1000m
+        memory: 768Mi
+  workloadService:
     replicas: 3
-  workload:
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1Gi
+  marketplaceService:
     replicas: 3
-  marketplace:
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1Gi
+  capacityService:
     replicas: 3
-  capacity:
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1Gi
+  schedulerService:
     replicas: 3
-  scheduler:
-    replicas: 3
-  checkpoint:
-    replicas: 3
-  billing:
-    replicas: 3
-  prediction:
-    replicas: 3
-  providerAgent:
-    enabled: false
+    resources:
+      requests:
+        cpu: 500m
+        memory: 768Mi
+      limits:
+        cpu: 2000m
+        memory: 2Gi
+  billingService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1536Mi
+  checkpointService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1536Mi
+  predictionService:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 400m
+        memory: 512Mi
+      limits:
+        cpu: 1500m
+        memory: 1536Mi
+
+hpa:
+  enabled: true
+  targets:
+    apiGateway:
+      minReplicas: 3
+      maxReplicas: 16
+      cpuUtilization: 65
+      memoryUtilization: 75
+    marketplaceService:
+      minReplicas: 3
+      maxReplicas: 12
+      cpuUtilization: 65
+      memoryUtilization: 75
+    schedulerService:
+      minReplicas: 3
+      maxReplicas: 12
+      cpuUtilization: 60
+      memoryUtilization: 75
+    capacityService:
+      minReplicas: 3
+      maxReplicas: 12
+      cpuUtilization: 65
+      memoryUtilization: 75
+
+networkPolicy:
+  enabled: true
+  vpcCidr: 10.20.0.0/16
 
 ingress:
   enabled: true
   className: nginx
-  annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: 10m
-  hosts:
-    - host: api.example.com
-      paths:
-        - path: /
-          pathType: Prefix
-          service: gateway
-  tls:
-    - secretName: dgcm-api-tls
-      hosts:
-        - api.example.com
+  host: api.dgcm.local
+  tlsSecretName: dgcm-gateway-tls
 
-autoscaling:
+certManager:
   enabled: true
-  minReplicas: 3
-  maxReplicas: 15
-  targetCPUUtilizationPercentage: 65
-  targetMemoryUtilizationPercentage: 80
-
-networkPolicy:
-  enabled: true
-
-terminationGracePeriodSeconds: 45
+  clusterIssuer: dgcm-letsencrypt-prod
+  acmeEmail: ops@dgcm.local
