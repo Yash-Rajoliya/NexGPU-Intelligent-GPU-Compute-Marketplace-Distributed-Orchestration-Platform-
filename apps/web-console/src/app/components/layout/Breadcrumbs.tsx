@@ -18,24 +18,52 @@ export function Breadcrumbs() {
   const parts = pathname.split("/").filter(Boolean);
 
   if (!parts.length) {
-    return <div className="mb-5 text-sm text-slate-500">Home</div>;
+    return (
+      <nav aria-label="Breadcrumb" className="mb-5 text-sm text-slate-500">
+        <ol className="flex items-center gap-2">
+          <li aria-current="page" className="font-medium text-slate-700">
+            Home
+          </li>
+        </ol>
+      </nav>
+    );
   }
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-5 text-sm text-slate-500">
-      <ol className="flex flex-wrap items-center gap-2">
-        <li><Link to="/" className="hover:text-slate-900">Home</Link></li>
+    <nav aria-label="Breadcrumb" className="mb-5 min-w-0 text-sm text-slate-500">
+      <ol className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <li className="shrink-0">
+          <Link to="/" className="transition hover:text-slate-900">
+            Home
+          </Link>
+        </li>
         {parts.map((part, index) => {
           const href = `/${parts.slice(0, index + 1).join("/")}`;
           const isLast = index === parts.length - 1;
-          const label = labels[part] ?? decodeURIComponent(part);
+          const decoded = decodeURIComponent(part);
+          const label = labels[part] ?? decoded;
+
           return (
-            <li key={href} className="flex items-center gap-2">
-              <span aria-hidden="true">/</span>
+            <li key={href} className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <span aria-hidden="true" className="shrink-0 text-slate-400">
+                /
+              </span>
               {isLast ? (
-                <span aria-current="page" className="max-w-64 truncate text-slate-900">{label}</span>
+                <span
+                  aria-current="page"
+                  title={label}
+                  className="max-w-44 truncate font-medium text-slate-900 sm:max-w-64"
+                >
+                  {label}
+                </span>
               ) : (
-                <Link to={href} className="hover:text-slate-900">{label}</Link>
+                <Link
+                  to={href}
+                  title={label}
+                  className="max-w-36 truncate transition hover:text-slate-900 sm:max-w-48"
+                >
+                  {label}
+                </Link>
               )}
             </li>
           );
