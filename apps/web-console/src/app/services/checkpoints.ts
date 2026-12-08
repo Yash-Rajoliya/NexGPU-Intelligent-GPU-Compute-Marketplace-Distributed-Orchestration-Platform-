@@ -1,27 +1,57 @@
 import type { Checkpoint } from "../types/checkpoint";
 import { apiRequest } from "./api";
 
-export function listCheckpoints(workloadId?: string): Promise<Checkpoint[]> {
+export function listCheckpoints(
+  workloadId?: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Checkpoint[]> {
   const query = workloadId
     ? `?workloadId=${encodeURIComponent(workloadId)}`
     : "";
-  return apiRequest<Checkpoint[]>(`/v1/checkpoints${query}`);
-}
-
-export function createCheckpoint(workloadId: string): Promise<Checkpoint> {
-  return apiRequest<Checkpoint>("/v1/checkpoints", {
-    method: "POST",
-    body: { workloadId },
+  return apiRequest<Checkpoint[]>(`/v1/checkpoints${query}`, {
+    token,
+    signal,
+    dedupeKey: `GET:/v1/checkpoints${query}:${token ?? ""}`,
   });
 }
 
-export function getCheckpoint(id: string): Promise<Checkpoint> {
-  return apiRequest<Checkpoint>(`/v1/checkpoints/${encodeURIComponent(id)}`);
+export function createCheckpoint(
+  workloadId: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Checkpoint> {
+  return apiRequest<Checkpoint>("/v1/checkpoints", {
+    method: "POST",
+    token,
+    body: { workloadId },
+    signal,
+  });
 }
 
-export function requestCheckpointRestore(id: string): Promise<Checkpoint> {
+export function getCheckpoint(
+  id: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Checkpoint> {
+  return apiRequest<Checkpoint>(`/v1/checkpoints/${encodeURIComponent(id)}`, {
+    token,
+    signal,
+    dedupeKey: `GET:/v1/checkpoints/${encodeURIComponent(id)}:${token ?? ""}`,
+  });
+}
+
+export function requestCheckpointRestore(
+  id: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Checkpoint> {
   return apiRequest<Checkpoint>(
     `/v1/checkpoints/${encodeURIComponent(id)}/restore`,
-    { method: "POST" },
+    {
+      method: "POST",
+      token,
+      signal,
+    },
   );
 }
