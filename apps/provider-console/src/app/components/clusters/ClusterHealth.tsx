@@ -1,16 +1,41 @@
 import { StatusBadge } from "../common/StatusBadge";
+import type { ClusterStatus } from "../../services/clusters";
 
 export interface ClusterHealthSummary {
   clusterId: string;
   clusterName: string;
   region: string;
-  status: "HEALTHY" | "DEGRADED" | "UNHEALTHY" | "OFFLINE";
+  status: ClusterStatus;
   healthyNodes: number;
   totalNodes: number;
   healthyGpus: number;
   totalGpus: number;
   avgGpuTempC?: number;
   heartbeatLagMs?: number;
+}
+
+export function deriveEffectiveClusterHealth(
+  cluster: ClusterHealthSummary,
+): ClusterStatus {
+  const normalized = cluster.status.toUpperCase() as ClusterStatus;
+  if (normalized === "OFFLINE" || normalized === "UNHEALTHY") {
+    return normalized;
+  }
+  if (cluster.totalNodes > 0 && cluster.healthyNodes === 0) {
+    return "UNHEALTHY";
+  }
+  if (cluster.totalGpus > 0 && cluster.healthyGpus === 0) {
+    return "UNHEALTHY";
+  }
+  if (
+    cluster.healthyNodes < cluster.totalNodes ||
+    cluster.healthyGpus < cluster.totalGpus ||
+    (typeof cluster.heartbeatLagMs === "number" && cluster.heartbeatLagMs > 250) ||
+    (typeof cluster.avgGpuTempC === "number" && cluster.avgGpuTempC >= 82)
+  ) {
+    return "DEGRADED";
+  }
+  return "HEALTHY";
 }
 
 export function ClusterHealth({
@@ -27,7 +52,7 @@ export function ClusterHealth({
           Cluster health & telemetry
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Node readiness, GPU health checks, and heartbeat latency across registered provider clusters.
+          Computed node readiness, GPU health checks, thermal load, and heartbeat lag.
         </p>
       </div>
 
@@ -38,13 +63,31 @@ export function ClusterHealth({
       ) : (
         <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
           {clusters.map((cluster) => {
+            const safeTotalNodes = Math.max(0, cluster.totalNodes);
+            const safeHealthyNodes = Math.max(
+              0,
+              Math.min(safeTotalNodes, cluster.healthyNodes),
+            );
+            const safeTotalGpus = Math.max(0, cluster.totalGpus);
+            const safeHealthyGpus = Math.max(
+              0,
+              Math.min(safeTotalGpus, cluster.healthyGpus),
+            );
+            const effectiveStatus = deriveEffectiveClusterHealth({
+              ...cluster,
+              totalNodes: safeTotalNodes,
+              healthyNodes: safeHealthyNodes,
+              totalGpus: safeTotalGpus,
+              healthyGpus: safeHealthyGpus,
+            });
+
             const nodeRatio =
-              cluster.totalNodes > 0
-                ? Math.round((cluster.healthyNodes / cluster.totalNodes) * 100)
+              safeTotalNodes > 0
+                ? Math.round((safeHealthyNodes / safeTotalNodes) * 100)
                 : 0;
             const gpuRatio =
-              cluster.totalGpus > 0
-                ? Math.round((cluster.healthyGpus / cluster.totalGpus) * 100)
+              safeTotalGpus > 0
+                ? Math.round((safeHealthyGpus / safeTotalGpus) * 100)
                 : 0;
 
             return (
@@ -68,7 +111,7 @@ export function ClusterHealth({
                       {cluster.clusterId} • {cluster.region}
                     </p>
                   </div>
-                  <StatusBadge status={cluster.status} />
+                  <StatusBadge status={effectiveStatus} />
                 </div>
 
                 <div className="mt-4 space-y-3 text-xs">
@@ -76,7 +119,7 @@ export function ClusterHealth({
                     <div className="mb-1 flex justify-between text-slate-600">
                       <span>Healthy nodes</span>
                       <span className="font-medium tabular-nums text-slate-900">
-                        {cluster.healthyNodes}/{cluster.totalNodes} ({nodeRatio}%)
+                        {safeHealthyNodes}/{safeTotalNodes} ({nodeRatio}%)
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
@@ -91,7 +134,7 @@ export function ClusterHealth({
                     <div className="mb-1 flex justify-between text-slate-600">
                       <span>Healthy GPUs</span>
                       <span className="font-medium tabular-nums text-slate-900">
-                        {cluster.healthyGpus}/{cluster.totalGpus} ({gpuRatio}%)
+                        {safeHealthyGpus}/{safeTotalGpus} ({gpuRatio}%)
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">

@@ -1,16 +1,7 @@
 import { StatusBadge } from "../common/StatusBadge";
+import type { ProviderNode } from "../../types/node";
 
-export interface ProviderNodeSummary {
-  id: string;
-  hostname: string;
-  clusterId: string;
-  region: string;
-  gpuModel: string;
-  totalGpus: number;
-  allocatedGpus: number;
-  status: "ONLINE" | "DRAINING" | "OFFLINE";
-  uptime: string;
-}
+export type ProviderNodeSummary = ProviderNode;
 
 export function NodeTable({
   nodes,
@@ -18,10 +9,10 @@ export function NodeTable({
   onSelectNode,
   onToggleDrain,
 }: {
-  nodes: ProviderNodeSummary[];
+  nodes: ProviderNode[];
   selectedNodeId?: string | null;
-  onSelectNode?: (node: ProviderNodeSummary) => void;
-  onToggleDrain?: (nodeId: string) => void;
+  onSelectNode?: (node: ProviderNode) => void;
+  onToggleDrain?: (node: ProviderNode) => void;
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -45,7 +36,13 @@ export function NodeTable({
         </thead>
         <tbody className="divide-y divide-slate-200">
           {nodes.map((node) => {
+            const safeTotal = Math.max(0, node.totalGpus);
+            const safeAllocated = Math.max(
+              0,
+              Math.min(safeTotal, node.allocatedGpus),
+            );
             const isSelected = selectedNodeId === node.id;
+
             return (
               <tr
                 key={node.id}
@@ -70,7 +67,7 @@ export function NodeTable({
                   {node.gpuModel}
                 </td>
                 <td className="px-4 py-3 tabular-nums text-slate-700">
-                  {node.allocatedGpus} / {node.totalGpus} GPUs
+                  {safeAllocated} / {safeTotal} GPUs
                 </td>
                 <td className="px-4 py-3 tabular-nums text-slate-600">
                   {node.uptime}
@@ -95,7 +92,7 @@ export function NodeTable({
                     {onToggleDrain && (
                       <button
                         type="button"
-                        onClick={() => onToggleDrain(node.id)}
+                        onClick={() => onToggleDrain(node)}
                         className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
                         {node.status === "DRAINING" ? "Uncordon" : "Drain"}

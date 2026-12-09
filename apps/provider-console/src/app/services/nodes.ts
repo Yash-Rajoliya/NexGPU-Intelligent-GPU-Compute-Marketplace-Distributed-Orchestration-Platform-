@@ -16,6 +16,7 @@ export function listNodes(
   return apiRequest<ProviderNode[]>(`/v1/provider/nodes${query}`, {
     token,
     signal,
+    dedupeKey: `GET:/v1/provider/nodes${query}:${token ?? ""}`,
   });
 }
 
@@ -29,6 +30,7 @@ export function getNode(
     {
       token,
       signal,
+      dedupeKey: `GET:/v1/provider/nodes/${encodeURIComponent(nodeId)}:${token ?? ""}`,
     },
   );
 }
@@ -76,6 +78,7 @@ export function listNodeGpus(
   return apiRequest<ProviderGpuDevice[]>(path, {
     token,
     signal,
+    dedupeKey: `GET:${path}:${token ?? ""}`,
   });
 }
 

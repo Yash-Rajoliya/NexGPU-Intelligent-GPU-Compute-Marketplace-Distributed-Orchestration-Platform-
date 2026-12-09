@@ -1,23 +1,69 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as clustersService from "../services/clusters";
+import { providerStore } from "../store/providerStore";
 import { StatusBadge } from "../components/common/StatusBadge";
+import { ErrorState } from "../components/common/ErrorState";
 
 export function AgentPage() {
   const [agentVersion] = useState("dgcm-provider-agent/v1.4.2");
-  const [heartbeatIntervalSec, setHeartbeatIntervalSec] = useState(5);
-  const [lastHeartbeat, setLastHeartbeat] = useState(
-    new Date().toISOString(),
+  const [heartbeatIntervalSec, setHeartbeatIntervalSec] = useState<number>(
+    () => providerStore.getState().heartbeatIntervalSec,
+  );
+  const [lastHeartbeat, setLastHeartbeat] = useState<string | null>(
+    () => providerStore.getState().lastSyncedAt,
   );
   const [restarting, setRestarting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timerRef = useRef<number | null>(null);
 
-  const handleTriggerHeartbeat = () => {
-    setLastHeartbeat(new Date().toISOString());
-  };
+  const sendTelemetryHeartbeat = useCallback(async () => {
+    setSyncing(true);
+    setError(null);
+    try {
+      const token = providerStore.getState().session?.accessToken;
+      const clusters = await clustersService.listClusters(undefined, token);
+      if (clusters.length > 0) {
+        await clustersService.syncClusterHeartbeat(clusters[0].id, token);
+      }
+      const now = new Date().toISOString();
+      setLastHeartbeat(now);
+      providerStore.markSynced(now);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to push provider agent heartbeat.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    providerStore.setHeartbeatIntervalSec(heartbeatIntervalSec);
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+    }
+    timerRef.current = window.setInterval(() => {
+      void sendTelemetryHeartbeat();
+    }, heartbeatIntervalSec * 1000);
+
+    return () => {
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+      }
+    };
+  }, [heartbeatIntervalSec, sendTelemetryHeartbeat]);
 
   const handleRestartAgent = async () => {
     setRestarting(true);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    setLastHeartbeat(new Date().toISOString());
-    setRestarting(false);
+    setError(null);
+    try {
+      await sendTelemetryHeartbeat();
+    } finally {
+      setRestarting(false);
+    }
   };
 
   return (
@@ -32,24 +78,37 @@ export function AgentPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <StatusBadge status={restarting ? "RECONNECTING" : "CONNECTED"} />
+          <StatusBadge
+            status={
+              restarting || syncing ? "RECONNECTING" : error ? "DEGRADED" : "CONNECTED"
+            }
+          />
           <button
             type="button"
-            onClick={handleTriggerHeartbeat}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            onClick={() => void sendTelemetryHeartbeat()}
+            disabled={syncing || restarting}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            Send heartbeat now
+            {syncing ? "Syncing…" : "Send heartbeat now"}
           </button>
           <button
             type="button"
-            onClick={handleRestartAgent}
-            disabled={restarting}
+            onClick={() => void handleRestartAgent()}
+            disabled={restarting || syncing}
             className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
           >
             {restarting ? "Restarting…" : "Reload agent config"}
           </button>
         </div>
       </div>
+
+      {error && (
+        <ErrorState
+          title="Telemetry heartbeat error"
+          message={error}
+          onRetry={() => void sendTelemetryHeartbeat()}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -65,9 +124,9 @@ export function AgentPage() {
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">Last heartbeat</p>
+          <p className="text-xs text-slate-500">Last telemetry sync</p>
           <p className="mt-1 font-mono text-xs font-medium text-slate-900">
-            {lastHeartbeat}
+            {lastHeartbeat ?? "Pending sync"}
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">

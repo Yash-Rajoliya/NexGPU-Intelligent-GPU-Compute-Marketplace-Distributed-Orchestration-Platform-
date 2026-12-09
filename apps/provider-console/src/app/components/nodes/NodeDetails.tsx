@@ -1,21 +1,10 @@
 import { StatusBadge } from "../common/StatusBadge";
-import { GpuInventory, type ProviderGpuDevice } from "./GpuInventory";
+import { GpuInventory } from "./GpuInventory";
+import type { ProviderGpuDevice, ProviderNode } from "../../types/node";
 
-export interface ProviderNodeDetail {
-  id: string;
-  hostname: string;
-  clusterId: string;
-  region: string;
-  status: "ONLINE" | "DRAINING" | "OFFLINE";
-  ipAddress: string;
-  kernelVersion: string;
-  driverVersion: string;
-  agentVersion: string;
-  cpuUtilizationPct: number;
-  memoryUtilizationPct: number;
-  lastHeartbeatAt: string;
+export type ProviderNodeDetail = ProviderNode & {
   gpus: ProviderGpuDevice[];
-}
+};
 
 export function NodeDetails({
   node,
@@ -25,7 +14,7 @@ export function NodeDetails({
 }: {
   node: ProviderNodeDetail;
   onClose?: () => void;
-  onToggleDrain?: (nodeId: string) => void;
+  onToggleDrain?: (node: ProviderNode) => void;
   onResetGpuEcc?: (gpuId: string) => void;
 }) {
   return (
@@ -40,7 +29,8 @@ export function NodeDetails({
               <StatusBadge status={node.status} />
             </div>
             <p className="mt-1 font-mono text-xs text-slate-500">
-              Node ID: {node.id} • Cluster: {node.clusterId} • Region: {node.region}
+              Node ID: {node.id} • Cluster: {node.clusterId} • Region:{" "}
+              {node.region}
             </p>
           </div>
 
@@ -48,7 +38,7 @@ export function NodeDetails({
             {onToggleDrain && (
               <button
                 type="button"
-                onClick={() => onToggleDrain(node.id)}
+                onClick={() => onToggleDrain(node)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 {node.status === "DRAINING" ? "Uncordon node" : "Drain node"}
@@ -66,41 +56,45 @@ export function NodeDetails({
           </div>
         </div>
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-xs text-slate-500">Management IP</dt>
             <dd className="mt-0.5 font-mono text-xs font-medium text-slate-900">
-              {node.ipAddress}
+              {node.ipAddress || "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">NVIDIA Driver / Kernel</dt>
             <dd className="mt-0.5 font-mono text-xs text-slate-700">
-              {node.driverVersion} • {node.kernelVersion}
+              {node.driverVersion || "—"} • {node.kernelVersion || "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Provider Agent</dt>
             <dd className="mt-0.5 font-mono text-xs text-slate-700">
-              {node.agentVersion}
+              {node.agentVersion || "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Last Heartbeat</dt>
             <dd className="mt-0.5 font-mono text-xs text-slate-700">
-              {node.lastHeartbeatAt}
+              {node.lastHeartbeatAt || "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Host CPU Utilization</dt>
             <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
-              {node.cpuUtilizationPct.toFixed(1)}%
+              {typeof node.cpuUtilizationPct === "number"
+                ? `${node.cpuUtilizationPct.toFixed(1)}%`
+                : "—"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Host RAM Utilization</dt>
             <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
-              {node.memoryUtilizationPct.toFixed(1)}%
+              {typeof node.memoryUtilizationPct === "number"
+                ? `${node.memoryUtilizationPct.toFixed(1)}%`
+                : "—"}
             </dd>
           </div>
           <div>
