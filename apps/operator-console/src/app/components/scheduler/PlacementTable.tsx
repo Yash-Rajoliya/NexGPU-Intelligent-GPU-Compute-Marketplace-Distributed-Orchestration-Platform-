@@ -8,13 +8,18 @@ export function PlacementTable({
 }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-200 p-5">
-        <h2 className="text-base font-semibold text-slate-900">
-          Recent scheduling placements
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Audit of scheduler allocation decisions, preemption events, and placement latency.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-5">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            Recent scheduling placements
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Audit of scheduler allocation decisions, preemption events, and placement latency.
+          </p>
+        </div>
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium tabular-nums text-slate-700">
+          {placements.length} records
+        </span>
       </div>
 
       <div className="overflow-x-auto">
@@ -47,6 +52,9 @@ export function PlacementTable({
                   </p>
                   {rec.workloadName && (
                     <p className="text-xs text-slate-500">{rec.workloadName}</p>
+                  )}
+                  {rec.reason && (
+                    <p className="text-xs text-amber-700">{rec.reason}</p>
                   )}
                 </td>
                 <td className="px-4 py-3 text-xs text-slate-700">

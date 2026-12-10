@@ -20,12 +20,20 @@ export interface CapacityPoolSummary {
   avgSpotPriceUsd: number;
 }
 
+function normalizeRegion(region?: string): string | undefined {
+  if (!region) return undefined;
+  const trimmed = region.trim();
+  if (!trimmed || trimmed.toUpperCase() === "ALL") return undefined;
+  return trimmed;
+}
+
 export function getCapacitySeries(
   region?: string,
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<CapacityAllocationPoint[]> {
-  const query = region && region !== "ALL" ? `?region=${encodeURIComponent(region)}` : "";
+  const normRegion = normalizeRegion(region);
+  const query = normRegion ? `?region=${encodeURIComponent(normRegion)}` : "";
   return operatorApiRequest<CapacityAllocationPoint[]>(
     `/v1/ops/capacity/timeseries${query}`,
     {
@@ -41,7 +49,8 @@ export function listCapacityPools(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<CapacityPoolSummary[]> {
-  const query = region && region !== "ALL" ? `?region=${encodeURIComponent(region)}` : "";
+  const normRegion = normalizeRegion(region);
+  const query = normRegion ? `?region=${encodeURIComponent(normRegion)}` : "";
   return operatorApiRequest<CapacityPoolSummary[]>(
     `/v1/ops/capacity/pools${query}`,
     {

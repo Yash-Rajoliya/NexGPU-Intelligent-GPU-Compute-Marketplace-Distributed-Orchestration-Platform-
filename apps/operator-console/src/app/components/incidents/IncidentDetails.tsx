@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { StatusBadge } from "../common/StatusBadge";
 import type { IncidentStatus, OperatorIncident } from "../../types/incidents";
 
@@ -21,6 +21,11 @@ export function IncidentDetails({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setStatus(incident.status);
+    setAssignee(incident.assignee ?? "");
+  }, [incident.id, incident.status, incident.assignee]);
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -41,7 +46,9 @@ export function IncidentDetails({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-500">{incident.id}</span>
+            <span className="font-mono text-xs text-slate-500">
+              {incident.id}
+            </span>
             <StatusBadge status={incident.severity} />
             <StatusBadge status={incident.status} />
           </div>
@@ -55,8 +62,17 @@ export function IncidentDetails({
           {incident.status !== "RESOLVED" && (
             <button
               type="button"
-              onClick={() => void onResolve(incident.id, note.trim() || undefined)}
-              className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  await onResolve(incident.id, note.trim() || undefined);
+                  setNote("");
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
             >
               Resolve incident
             </button>
@@ -89,21 +105,31 @@ export function IncidentDetails({
         <div>
           <dt className="text-slate-500">Impact</dt>
           <dd className="mt-0.5 tabular-nums text-slate-800">
-            {incident.affectedGpus ?? 0} GPUs • {incident.affectedWorkloads ?? 0} jobs
+            {incident.affectedGpus ?? 0} GPUs • {incident.affectedWorkloads ?? 0}{" "}
+            jobs
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Updated</dt>
-          <dd className="mt-0.5 font-mono text-slate-700">{incident.updatedAt}</dd>
+          <dd className="mt-0.5 font-mono text-slate-700">
+            {incident.updatedAt}
+          </dd>
         </div>
       </dl>
 
-      <form onSubmit={handleSave} className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
+      <form
+        onSubmit={handleSave}
+        className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3"
+      >
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor={`inc-status-${incident.id}`}
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Status
           </label>
           <select
+            id={`inc-status-${incident.id}`}
             value={status}
             onChange={(e) => setStatus(e.target.value as IncidentStatus)}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
@@ -116,10 +142,14 @@ export function IncidentDetails({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor={`inc-assignee-${incident.id}`}
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Assignee
           </label>
           <input
+            id={`inc-assignee-${incident.id}`}
             type="text"
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}
@@ -129,11 +159,15 @@ export function IncidentDetails({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">
+          <label
+            htmlFor={`inc-note-${incident.id}`}
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
             Mitigation note
           </label>
           <div className="flex gap-2">
             <input
+              id={`inc-note-${incident.id}`}
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -163,7 +197,8 @@ export function IncidentDetails({
                 className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
               >
                 <span className="text-slate-800">
-                  <strong className="font-medium">{ev.actor}:</strong> {ev.message}
+                  <strong className="font-medium">{ev.actor}:</strong>{" "}
+                  {ev.message}
                 </span>
                 <span className="font-mono text-slate-500">{ev.timestamp}</span>
               </li>

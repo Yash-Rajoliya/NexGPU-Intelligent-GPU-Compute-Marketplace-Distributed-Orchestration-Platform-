@@ -8,6 +8,13 @@ import type {
   RegionSummary,
 } from "../types/operations";
 
+function normalizeRegion(region?: string): string | undefined {
+  if (!region) return undefined;
+  const trimmed = region.trim();
+  if (!trimmed || trimmed.toUpperCase() === "ALL") return undefined;
+  return trimmed;
+}
+
 export function listRegions(
   token?: string | null,
   signal?: AbortSignal,
@@ -24,7 +31,8 @@ export function listOpsClusters(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<ClusterSummary[]> {
-  const query = region && region !== "ALL" ? `?region=${encodeURIComponent(region)}` : "";
+  const normRegion = normalizeRegion(region);
+  const query = normRegion ? `?region=${encodeURIComponent(normRegion)}` : "";
   return operatorApiRequest<ClusterSummary[]>(`/v1/ops/clusters${query}`, {
     token,
     signal,
@@ -37,7 +45,8 @@ export function listOpsNodes(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<NodeSummary[]> {
-  const query = clusterId ? `?clusterId=${encodeURIComponent(clusterId)}` : "";
+  const trimmed = clusterId?.trim();
+  const query = trimmed ? `?clusterId=${encodeURIComponent(trimmed)}` : "";
   return operatorApiRequest<NodeSummary[]>(`/v1/ops/nodes${query}`, {
     token,
     signal,
@@ -50,7 +59,8 @@ export function listOpsGpus(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<GpuDeviceSummary[]> {
-  const query = region && region !== "ALL" ? `?region=${encodeURIComponent(region)}` : "";
+  const normRegion = normalizeRegion(region);
+  const query = normRegion ? `?region=${encodeURIComponent(normRegion)}` : "";
   return operatorApiRequest<GpuDeviceSummary[]>(`/v1/ops/gpus${query}`, {
     token,
     signal,
@@ -74,7 +84,8 @@ export function getMarketTelemetry(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<MarketPoint[]> {
-  const query = region && region !== "ALL" ? `?region=${encodeURIComponent(region)}` : "";
+  const normRegion = normalizeRegion(region);
+  const query = normRegion ? `?region=${encodeURIComponent(normRegion)}` : "";
   return operatorApiRequest<MarketPoint[]>(`/v1/ops/market/telemetry${query}`, {
     token,
     signal,

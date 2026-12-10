@@ -22,9 +22,15 @@ export function SchedulerMetrics({
             GPU scheduler telemetry
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Strategy <span className="font-mono font-medium">{health.strategy}</span> • Poll{" "}
-            {health.pollIntervalMs}ms • Preemption{" "}
+            Strategy{" "}
+            <span className="font-mono font-medium text-slate-800">
+              {health.strategy}
+            </span>{" "}
+            • Poll {health.pollIntervalMs}ms • Preemption{" "}
             {health.preemptionEnabled ? "enabled" : "disabled"}
+            {health.checkpointBeforePreempt
+              ? " • Checkpoint-guarded"
+              : ""}
           </p>
         </div>
         <StatusBadge status={health.status} />
@@ -34,25 +40,26 @@ export function SchedulerMetrics({
         <div>
           <dt className="text-xs text-slate-500">Queue depth</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
-            {health.queueDepth}
+            {Math.max(0, health.queueDepth)}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Placements / min</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
-            {health.placementsPerMinute}
+            {Math.max(0, health.placementsPerMinute)}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">p50 / p99 latency</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
-            {health.schedulingLatencyP50Ms} / {health.schedulingLatencyP99Ms} ms
+            {Math.max(0, health.schedulingLatencyP50Ms)} /{" "}
+            {Math.max(0, health.schedulingLatencyP99Ms)} ms
           </dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Pending preemptions</dt>
           <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
-            {health.pendingPreemptions}
+            {Math.max(0, health.pendingPreemptions)}
           </dd>
         </div>
       </dl>

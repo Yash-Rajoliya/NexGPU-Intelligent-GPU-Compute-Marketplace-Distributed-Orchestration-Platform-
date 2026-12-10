@@ -33,7 +33,8 @@ export function listRecentPlacements(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<PlacementRecord[]> {
-  const query = `?limit=${encodeURIComponent(String(limit))}`;
+  const safeLimit = Math.max(1, Math.min(250, Math.floor(limit)));
+  const query = `?limit=${encodeURIComponent(String(safeLimit))}`;
   return operatorApiRequest<PlacementRecord[]>(
     `/v1/ops/scheduler/placements${query}`,
     {

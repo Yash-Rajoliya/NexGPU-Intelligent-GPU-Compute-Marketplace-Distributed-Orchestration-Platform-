@@ -1,16 +1,43 @@
 import { operatorApiRequest } from "./api";
 import type {
+  IncidentSeverity,
   IncidentStatus,
   OperatorIncident,
   UpdateIncidentRequest,
 } from "../types/incidents";
 
+export interface IncidentFilterParams {
+  status?: IncidentStatus | "ALL";
+  severity?: IncidentSeverity | "ALL";
+  region?: string;
+  search?: string;
+}
+
 export function listIncidents(
-  status?: IncidentStatus | "ALL",
+  filterOrStatus?: IncidentFilterParams | IncidentStatus | "ALL",
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<OperatorIncident[]> {
-  const query = status && status !== "ALL" ? `?status=${encodeURIComponent(status)}` : "";
+  const filter: IncidentFilterParams =
+    typeof filterOrStatus === "string" || filterOrStatus === undefined
+      ? { status: filterOrStatus }
+      : filterOrStatus;
+
+  const params = new URLSearchParams();
+  if (filter.status && filter.status !== "ALL") {
+    params.set("status", filter.status);
+  }
+  if (filter.severity && filter.severity !== "ALL") {
+    params.set("severity", filter.severity);
+  }
+  if (filter.region && filter.region.trim() && filter.region.toUpperCase() !== "ALL") {
+    params.set("region", filter.region.trim());
+  }
+  if (filter.search && filter.search.trim()) {
+    params.set("search", filter.search.trim());
+  }
+
+  const query = params.size ? `?${params.toString()}` : "";
   return operatorApiRequest<OperatorIncident[]>(`/v1/ops/incidents${query}`, {
     token,
     signal,

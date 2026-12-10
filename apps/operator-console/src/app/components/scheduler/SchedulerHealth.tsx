@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StatusBadge } from "../common/StatusBadge";
 import type {
   SchedulerHealthStatus,
@@ -24,6 +24,15 @@ export function SchedulerHealth({
     health?.preemptionEnabled ?? true,
   );
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (health?.strategy) {
+      setStrategy(health.strategy);
+    }
+    if (typeof health?.preemptionEnabled === "boolean") {
+      setPreemptionEnabled(health.preemptionEnabled);
+    }
+  }, [health?.strategy, health?.preemptionEnabled]);
 
   const handleApply = async () => {
     setBusy(true);
